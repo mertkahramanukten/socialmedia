@@ -36,7 +36,9 @@ export const tiktokAyari = (): TiktokAyar => ({
 export const instagramAyari = (): InstagramAyar => ({
   uygulamaKimligi: "2130506464328619",
   yapilandirmaKimligi: "2130926090891982",
-  uygulamaSirri: gizli("INSTAGRAM_UYGULAMA_SIRRI", "Instagram uygulaması henüz tanımlanmadı."),
+  // Supabase'e ilk harfi eksik adla kaydedildi; doğru ad eklenirse o öncelikli.
+  uygulamaSirri: ortam("INSTAGRAM_UYGULAMA_SIRRI") ||
+    gizli("NSTAGRAM_UYGULAMA_SIRRI", "Instagram uygulaması henüz tanımlanmadı."),
   donusAdresi: DONUS_ADRESI,
 });
 
