@@ -2,6 +2,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import type { TiktokAyar } from "./tiktok.ts";
 import type { InstagramAyar } from "./instagram.ts";
+import { ortam } from "./ortam.ts";
 
 export type Db = SupabaseClient;
 
@@ -18,7 +19,7 @@ export class KullaniciHatasi extends Error {
 }
 
 function gizli(ad: string, eksikse: string): string {
-  const deger = Deno.env.get(ad);
+  const deger = ortam(ad);
   if (!deger) throw new KullaniciHatasi(eksikse, 503);
   return deger;
 }
