@@ -5,3 +5,8 @@ verify_jwt = false
 
 [functions.baglan]
 verify_jwt = false
+
+# Panele yalnızca sahibi girer: dışarıdan kayıt kapalı.
+[auth]
+site_url = "https://socialmedia.kahramanukten.com"
+enable_signup = false
