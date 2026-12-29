@@ -8,6 +8,7 @@ import {
   gecenSure,
   guvenliBaglanti,
   logoAdaylari,
+  sonGuncelleme,
 } from "../js/hesapla.js";
 import { ornekVeri } from "../js/ornek.js";
 
@@ -153,6 +154,14 @@ test("gecenSure örnekleri", () => {
   assert.equal(gecenSure("2026-06-01T09:00:00.000Z", simdi), "3 sa önce");
   assert.equal(gecenSure("2026-05-30T12:00:00.000Z", simdi), "2 gün önce");
   assert.equal(gecenSure("2026-06-01T12:05:00.000Z", simdi), "az önce");
+});
+
+test("sonGuncelleme en yeni zamanı bulur, güncellenmemiş hesabı saymaz", () => {
+  const eski = "2026-06-01T09:00:00.000Z";
+  const yeni = "2026-06-01T11:00:00.000Z";
+  assert.equal(sonGuncelleme([{ son_guncelleme: yeni }, { son_guncelleme: null }, { son_guncelleme: eski }]), yeni);
+  assert.equal(sonGuncelleme([{ son_guncelleme: null }]), null);
+  assert.equal(sonGuncelleme([]), null);
 });
 
 test("guvenliBaglanti yalnızca https bağlantılara izin verir", () => {

@@ -1,3 +1,5 @@
+import { sonGuncelleme } from "./hesapla.js?v=3";
+
 const SIMDI = Date.now();
 const GUN_MS = 24 * 60 * 60 * 1000;
 
@@ -745,6 +747,10 @@ export function ornekVeri() {
         gonderiler: durum.gonderiler.map((g) => ({ ...g })),
         plan: durum.plan.map((p) => ({ ...p, platformlar: [...p.platformlar] })),
       };
+    },
+
+    async sonGuncelleme() {
+      return sonGuncelleme(durum.hesaplar);
     },
 
     async yenile() {

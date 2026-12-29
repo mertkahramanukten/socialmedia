@@ -136,6 +136,17 @@ export function supabaseVerisi() {
       return { markalar, hesaplar, gonderiler, plan };
     },
 
+    /** Sunucudaki en yeni güncelleme zamanı: yeni sayı gelip gelmediğini az veriyle anlatır. */
+    async sonGuncelleme() {
+      const istemci = await istemciAl();
+      const { data } = await dbCagri(
+        () => istemci.from("hesap_listesi").select("son_guncelleme")
+          .not("son_guncelleme", "is", null).order("son_guncelleme", { ascending: false }).limit(1),
+        "Güncelleme zamanı okunamadı.",
+      );
+      return data?.[0]?.son_guncelleme ?? null;
+    },
+
     async yenile() {
       const istemci = await istemciAl();
       const veri = await islevCagir(istemci, "yenile", undefined, "Yenileme başarısız oldu.");

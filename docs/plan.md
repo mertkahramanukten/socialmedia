@@ -89,6 +89,7 @@ export function guvenliBaglanti(url)   // https değilse null
 {
   oturumVar(): Promise<boolean>, girisYap(eposta, sifre): Promise<void>, cikisYap(): Promise<void>,
   hepsiniGetir(): Promise<{ markalar, hesaplar, gonderiler, plan }>,
+  sonGuncelleme(): Promise<string | null>,   // en yeni son_guncelleme
   yenile(): Promise<{ basarili: number, hatali: number, atlanan: number }>,
   markaKaydet({ id?, ad, logo_hesap_id? }): Promise<void>, markaSil(id): Promise<void>,
   hesapTasi(hesapId, markaId): Promise<void>, hesapSil(hesapId): Promise<void>,

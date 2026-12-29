@@ -38,6 +38,7 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 - Genel ekranda her marka bir raftır: solda logosu ve hesapları, sağda son videolarının kapakları. Markasız hesap kendi adı ve resmiyle ayrı raf olur.
 - Marka logosu, bağlı hesaplarından birinin profil resmidir (`markalar.logo_hesap_id`); seçilmemişse YouTube, Instagram, TikTok sırasıyla ilk açılan resim kullanılır. `markalar.renk` artık kullanılmıyor.
 - `stil.css` veya `js/` değişince `?v=` sayısı artırılır (`index.html` ve `js/app.js` başındaki içe aktarmalar); yoksa tarayıcı eski dosyayla yenisini karıştırabilir.
+- “12 dk önce güncellendi” yazıları sayfa yenilenmeden ilerler. Sayfa açık dururken 5 dakikada bir sunucuda yeni sayı var mı diye bakılır, varsa ekran kendiliğinden yenilenir; kullanıcı bir şey yazarken ya da pencere açıkken beklenir.
 
 ## Veri
 - `markalar`, `hesaplar`, `gonderiler`: son durum.

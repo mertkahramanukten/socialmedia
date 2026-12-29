@@ -137,6 +137,12 @@ export function gecenSure(iso, simdi) {
   return `${gun} gün önce`;
 }
 
+/** Hesapların en yeni güncelleme zamanı; hiç güncellenen yoksa null. */
+export function sonGuncelleme(hesaplar) {
+  return hesaplar.map((h) => h.son_guncelleme).filter(Boolean)
+    .sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
+}
+
 export function guvenliBaglanti(url) {
   if (typeof url !== "string" || url.trim() === "") return null;
   try {

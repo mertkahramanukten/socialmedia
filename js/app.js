@@ -1,5 +1,5 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, suzVeSirala, toplam } from "./hesapla.js?v=2";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, suzVeSirala, toplam } from "./hesapla.js?v=3";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
 const DURUMLAR = { fikir: "Fikir", cekim: "Çekim", kurgu: "Kurgu", yayinlandi: "Yayınlandı" };
@@ -13,6 +13,8 @@ const BAGLANTI_MESAJLARI = {
 };
 const SAYFA = 50;
 const RAF_BOYU = 14;
+const SAAT_ADIMI = 10_000;
+const YENI_VERI_ARASI = 5 * 60_000;
 const SIMGELER = {
   youtube: "M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.200C0 8.100 0 12 0 12s0 3.900.5 5.800a3 3 0 0 0 2.100 2.100c1.900.600 9.400.600 9.400.600s7.500 0 9.400-.600a3 3 0 0 0 2.100-2.100c.500-1.900.500-5.800.500-5.800s0-3.900-.500-5.800zM9.600 15.600V8.400l6.200 3.600z",
   tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
@@ -26,8 +28,8 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=2")).ornekVeri()
-  : (await import("./veri.js?v=2")).supabaseVerisi();
+  ? (await import("./ornek.js?v=3")).ornekVeri()
+  : (await import("./veri.js?v=3")).supabaseVerisi();
 
 let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
 const suzgec = { platform: "", markaId: "", arama: "", sirala: "yayin_tarihi", yon: "azalan" };
@@ -107,6 +109,7 @@ function disBaglanti(adres, yazi, sinif, ek = {}) {
 }
 const tarihYaz = (iso, secenek = { day: "numeric", month: "short", year: "numeric" }) =>
   iso ? new Date(iso).toLocaleDateString("tr-TR", secenek) : "Tarih yok";
+const sureYazisi = (iso) => `${gecenSure(iso)} güncellendi`;
 const bugun = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
 
 let bildirimSayaci;
@@ -417,9 +420,9 @@ async function izneGit(dugme, platform, markaId) {
 }
 
 function hesaplarEkrani() {
-  const marka = secim({ name: "marka" }, markaSecenekleri("Markasız"), "");
+  const marka = secim({ name: "marka", "data-taslak": true }, markaSecenekleri("Markasız"), "");
   const youtube = el("form", { class: "yan-yana" },
-    alan("YouTube kanalı", el("input", { name: "girdi", required: true, maxlength: 200, placeholder: "@kanaladi veya kanal adresi", autocapitalize: "none" })),
+    alan("YouTube kanalı", el("input", { name: "girdi", "data-taslak": true, required: true, maxlength: 200, placeholder: "@kanaladi veya kanal adresi", autocapitalize: "none" })),
     el("button", { type: "submit", class: "ana" }, "Ekle"));
   youtube.addEventListener("submit", (olay) => {
     olay.preventDefault();
@@ -456,7 +459,9 @@ function hesapSatiri(h) {
   return el("div", { class: "yonet" },
     el("div", {},
       platformEl(h.platform, ad),
-      el("span", { class: h.hata_mesaji ? "sorun" : "kucuk" }, h.hata_mesaji || `${gecenSure(h.son_guncelleme) === "hiç" ? "Henüz güncellenmedi" : `${gecenSure(h.son_guncelleme)} güncellendi`}`)),
+      h.hata_mesaji ? el("span", { class: "sorun" }, h.hata_mesaji)
+        : h.son_guncelleme ? el("span", { class: "kucuk", "data-sure": h.son_guncelleme }, sureYazisi(h.son_guncelleme))
+          : el("span", { class: "kucuk" }, "Henüz güncellenmedi")),
     secim({
       "aria-label": `${ad}: marka`, "data-odak": `tasi-${h.id}`,
       onchange: (olay) => calistir(null, null, async () => {
@@ -537,15 +542,50 @@ function ciz() {
     if (a.hash === `#${ekran}`) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  const son = durum.hesaplar.map((h) => h.son_guncelleme).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
-  $("tazelik").textContent = son ? `${gecenSure(son)} güncellendi` : "";
+  const son = sonGuncelleme(durum.hesaplar);
+  $("tazelik").textContent = son ? sureYazisi(son) : "";
+  if (son) $("tazelik").dataset.sure = son;
+  else delete $("tazelik").dataset.sure;
   icerik.replaceChildren(...olustur());
   if (odak) icerik.querySelector(`[data-odak="${CSS.escape(odak)}"]`)?.focus();
 }
 
+let yuklemeSayisi = 0;
 async function yukle() {
+  yuklemeSayisi++;
   durum = await veri.hepsiniGetir();
   ciz();
+}
+
+/** Ekranı kendiliğinden yeniden çizmek yazılanı ya da seçileni silecekse true. */
+const mesgul = () => $("ust").hidden || document.hidden || pencere.open || $("yenile").disabled
+  || Boolean(document.activeElement?.matches("input, select, textarea"))
+  || [...icerik.querySelectorAll("[data-taslak]")].some((k) => k.value);
+
+/** Sunucu üç saatte bir kendisi günceller: sayfa açık kaldıysa yeni sayılar da ekrana gelir. */
+let sonBakis = Date.now();
+async function yeniVeriyeBak() {
+  if (mesgul() || Date.now() - sonBakis < YENI_VERI_ARASI) return;
+  sonBakis = Date.now();
+  const sira = yuklemeSayisi;
+  try {
+    const son = await veri.sonGuncelleme();
+    if (!son || son === sonGuncelleme(durum.hesaplar)) return;
+    const yeni = await veri.hepsiniGetir();
+    // Bu sırada kullanıcı bir şey yaptıysa onun yüklemesi geçerlidir.
+    if (mesgul() || sira !== yuklemeSayisi) return;
+    durum = yeni;
+    ciz();
+  } catch { /* Bağlantı yoksa bir sonraki bakışta yeniden denenir. */ }
+}
+
+/** "12 dk önce" yazıları ekran yeniden çizilmeden ilerler. */
+function saatIsle() {
+  for (const oge of document.querySelectorAll("[data-sure]")) {
+    const yazi = sureYazisi(oge.dataset.sure);
+    if (oge.textContent !== yazi) oge.textContent = yazi;
+  }
+  yeniVeriyeBak();
 }
 
 async function panelAc() {
@@ -578,6 +618,10 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
   icerik.focus({ preventScroll: true });
 });
+
+setInterval(saatIsle, SAAT_ADIMI);
+// Arka plandaki sekmede sayaç yavaşlar; sekmeye dönünce hemen düzelir.
+document.addEventListener("visibilitychange", saatIsle);
 
 $("ornek").hidden = !ornek;
 $("cikis").hidden = ornek;
