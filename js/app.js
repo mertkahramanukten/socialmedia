@@ -1,6 +1,6 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=5";
-import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=5";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=6";
+import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=6";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
 const PLATFORMDA = { youtube: "YouTube'da", tiktok: "TikTok'ta", instagram: "Instagram'da" };
@@ -16,7 +16,7 @@ const BAGLANTI_MESAJLARI = {
 const SAYFA = 50;
 const RAF_BOYU = 14;
 const SAAT_ADIMI = 10_000;
-const YENI_VERI_ARASI = 5 * 60_000;
+const YENI_VERI_ARASI = 60_000;
 const BAYAT_SAYILIR = 4 * 60_000;
 const SIMGELER = {
   youtube: "M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.200C0 8.100 0 12 0 12s0 3.900.5 5.800a3 3 0 0 0 2.100 2.100c1.900.600 9.400.600 9.400.600s7.500 0 9.400-.600a3 3 0 0 0 2.100-2.100c.500-1.900.500-5.800.500-5.800s0-3.900-.500-5.800zM9.600 15.600V8.400l6.200 3.600z",
@@ -31,8 +31,8 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=5")).ornekVeri()
-  : (await import("./veri.js?v=5")).supabaseVerisi();
+  ? (await import("./ornek.js?v=6")).ornekVeri()
+  : (await import("./veri.js?v=6")).supabaseVerisi();
 
 let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
 let videolar = [];
@@ -682,6 +682,7 @@ const mesgul = () => $("ust").hidden || document.hidden || pencere.open || $("ye
 
 /** Panel açılınca ve açık durdukça sayılar kendiliğinden tazelenir; eskidiyse platformlardan yeniden okutulur. */
 let sonBakis = 0;
+let sonOkutma = 0; // platformlar yanıt vermezse her dakika yeniden denenmesin
 let bakiliyor = false;
 async function yeniVeriyeBak() {
   if (bakiliyor || mesgul() || Date.now() - sonBakis < YENI_VERI_ARASI) return;
@@ -691,7 +692,8 @@ async function yeniVeriyeBak() {
   try {
     let son = await veri.sonGuncelleme();
     if (!son) return;
-    if (Date.now() - Date.parse(son) > BAYAT_SAYILIR) {
+    if (Date.now() - Math.max(Date.parse(son), sonOkutma) > BAYAT_SAYILIR) {
+      sonOkutma = Date.now();
       tazelikYaz("yenileniyor…");
       await veri.yenile();
       son = await veri.sonGuncelleme();

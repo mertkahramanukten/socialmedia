@@ -1,4 +1,4 @@
-import { sonGuncelleme } from "./hesapla.js?v=5";
+import { sonGuncelleme } from "./hesapla.js?v=6";
 
 const SIMDI = Date.now();
 const GUN_MS = 24 * 60 * 60 * 1000;
