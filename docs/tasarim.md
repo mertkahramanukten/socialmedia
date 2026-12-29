@@ -48,7 +48,7 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 ## Platform notları
 - **YouTube:** herkese açık veri, API anahtarı yeter. Günlük 10.000 birim; kanal, liste ve video okumaları birer birim.
 - **TikTok:** uygulama test modunda, en çok 10 hedef hesap. Erişim izni 2 saat, yenileme izni 180 gün geçerli; her yenilemede dönen yeni yenileme izni saklanır. Video listesinin test modunda çalıştığı ilk hesapla denenecek.
-- **Instagram:** profesyonel hesap gerekir, Facebook sayfası gerekmez. Giriş Meta'nın "Unified login" yöntemiyle yapılır; tek girişte birden çok hesaba izin verilebilir. İzin süresizdir. Rakamlar 48 saate kadar gecikebilir. Kaydırmalı albüm içindeki tek tek öğeler için ayrı veri yoktur.
+- **Instagram:** profesyonel hesap gerekir, Facebook sayfası gerekmez. Giriş Meta'nın "Unified login" yöntemiyle yapılır; tek girişte birden çok hesaba izin verilebilir. İzin süresizdir. Hesap profesyonele çevrilmeden önce paylaşılan gönderinin izlenmesi verilmez (hata 100/2108006), boş gösterilir. Rakamlar 48 saate kadar gecikebilir. Kaydırmalı albüm içindeki tek tek öğeler için ayrı veri yoktur.
 
 ## Hata davranışı
 Bir hesabın hatası diğerlerini durdurmaz. Hata hesabın kartında yazıyla görünür; izin bittiyse "Yeniden bağla" çıkar. Alınamayan rakam sıfır değil boş gösterilir.
