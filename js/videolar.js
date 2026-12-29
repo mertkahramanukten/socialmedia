@@ -1,5 +1,5 @@
 // Aynı videonun farklı platformlardaki gönderilerini tek videoda toplar; "Dikkat" cümlelerini çıkarır.
-import { suzVeSirala, toplam } from "./hesapla.js?v=4";
+import { suzVeSirala, toplam } from "./hesapla.js?v=5";
 
 const SAAT = 3_600_000;
 const GUN = 24 * SAAT;

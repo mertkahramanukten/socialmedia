@@ -9,7 +9,7 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 - Bütün hesaplar markaya göre gruplu, toplamlar ve günlük artış görünür.
 - Bütün gönderiler tek listede; izlenme, beğeni, yorum ve tarihe göre sıralanır, marka ve platforma göre süzülür.
 - Video planı: Fikir → Çekim → Kurgu → Yayınlandı.
-- 3 saatte bir kendiliğinden güncelleme ve elle "Yenile".
+- 15 dakikada bir kendiliğinden güncelleme, panel açıkken 5 dakikada bir tazeleme ve elle "Yenile".
 - Her hesapta "Aç" düğmesi.
 
 ## Kapsam dışı
@@ -40,12 +40,13 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 - Genel ekranın üstündeki “Dikkat” bölümü her hesabı kendi normaliyle (ortanca izlenme) karşılaştırır; son 14 güne bakar. Bağlantı sorunu, izlenmeyen hesap (en az 3 videonun yarısı 2 izlenmeyi geçmemişse; ilk 24 saat sayılmaz) ve tutan video (en az 500 izlenme ve normalin 4 katı) yazılır. Söyleyecek bir şey yoksa bölüm görünmez.
 - Marka logosu, bağlı hesaplarından birinin profil resmidir (`markalar.logo_hesap_id`); seçilmemişse YouTube, Instagram, TikTok sırasıyla ilk açılan resim kullanılır. `markalar.renk` artık kullanılmıyor.
 - `stil.css` veya `js/` değişince `?v=` sayısı artırılır (`index.html` ve `js/` altındaki içe aktarmalar); yoksa tarayıcı eski dosyayla yenisini karıştırabilir.
-- “12 dk önce güncellendi” yazıları sayfa yenilenmeden ilerler. Sayfa açık dururken 5 dakikada bir sunucuda yeni sayı var mı diye bakılır, varsa ekran kendiliğinden yenilenir; kullanıcı bir şey yazarken ya da pencere açıkken beklenir.
+- “12 dk önce güncellendi” yazıları sayfa yenilenmeden ilerler. Panel açılınca ve açık dururken 5 dakikada bir sayılara bakılır: 4 dakikadan eskiyse platformlardan yeniden okutulur, yeni sayı geldiyse ekran kendiliğinden yenilenir; kullanıcı bir şey yazarken ya da pencere açıkken beklenir.
 
 ## Veri
 - `markalar`, `hesaplar`, `gonderiler`: son durum.
 - `gonderiler.grup`: yalnızca elle birleştirme ya da ayırma yapılınca dolar. Aynı grup birlikte, farklı gruplar ayrı durur; tarayıcının bu tabloda yazabildiği tek alandır.
-- `hesap_gunluk`, `gonderi_gunluk`: gün başına bir satır; artışlar buradan hesaplanır. Gün sınırı Europe/Istanbul.
+- `hesap_gunluk`, `gonderi_gunluk`: gün başına bir satır; artışlar buradan hesaplanır. Gün sınırı Europe/Istanbul. Bugün yayınlanan videonun bütün izlenmesi bugünün artışıdır.
+- YouTube kanal toplamı videoların sayacından geri kalabilir; videoların toplamı daha büyükse o yazılır.
 - `video_plani`: plan kartları.
 - `hesap_izinleri`, `izin_istekleri`: erişim anahtarları ve yarım kalan izin akışları. Tarayıcıdan hiçbir rolle okunamaz, yalnızca sunucu işlevleri okur.
 

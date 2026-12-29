@@ -1,6 +1,6 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=4";
-import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=4";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=5";
+import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=5";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
 const PLATFORMDA = { youtube: "YouTube'da", tiktok: "TikTok'ta", instagram: "Instagram'da" };
@@ -17,6 +17,7 @@ const SAYFA = 50;
 const RAF_BOYU = 14;
 const SAAT_ADIMI = 10_000;
 const YENI_VERI_ARASI = 5 * 60_000;
+const BAYAT_SAYILIR = 4 * 60_000;
 const SIMGELER = {
   youtube: "M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.200C0 8.100 0 12 0 12s0 3.900.5 5.800a3 3 0 0 0 2.100 2.100c1.900.600 9.400.600 9.400.600s7.500 0 9.400-.600a3 3 0 0 0 2.100-2.100c.500-1.900.500-5.800.500-5.800s0-3.900-.500-5.800zM9.600 15.600V8.400l6.200 3.600z",
   tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
@@ -30,8 +31,8 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=4")).ornekVeri()
-  : (await import("./veri.js?v=4")).supabaseVerisi();
+  ? (await import("./ornek.js?v=5")).ornekVeri()
+  : (await import("./veri.js?v=5")).supabaseVerisi();
 
 let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
 let videolar = [];
@@ -201,7 +202,7 @@ function toplamSatiri() {
       parca("beğeni", toplam(durum.hesaplar, "toplam_begeni"), toplam(durum.hesaplar, "begeni_artis")),
       parca("takipçi", toplam(durum.hesaplar, "takipci"), toplam(durum.hesaplar, "takipci_artis")),
       parca("video", videolar.length), parca("gönderi", gonderi)),
-    artis === null ? el("p", { class: "kucuk" }, "Günlük artışlar ikinci günden itibaren burada görünür.") : null);
+    artis === null ? el("p", { class: "kucuk" }, "Bugünkü artış dünkü sayılarla karşılaştırılır, o yüzden yarın başlar.") : null);
 }
 
 /** Hesapların kendi normaline göre göze çarpanlar, düz cümleyle. */
@@ -649,12 +650,17 @@ function ciz() {
     if (a.hash === `#${ekran}`) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  const son = sonGuncelleme(durum.hesaplar);
-  $("tazelik").textContent = son ? sureYazisi(son) : "";
-  if (son) $("tazelik").dataset.sure = son;
-  else delete $("tazelik").dataset.sure;
+  tazelikYaz();
   icerik.replaceChildren(...olustur());
   if (odak) icerik.querySelector(`[data-odak="${CSS.escape(odak)}"]`)?.focus();
+}
+
+/** Metin verilirse (örneğin yenileme sürerken) süre sayacı onu ezmez. */
+function tazelikYaz(metin) {
+  const son = metin ? null : sonGuncelleme(durum.hesaplar);
+  $("tazelik").textContent = metin ?? (son ? sureYazisi(son) : "");
+  if (son) $("tazelik").dataset.sure = son;
+  else delete $("tazelik").dataset.sure;
 }
 
 let yuklemeSayisi = 0;
@@ -674,20 +680,31 @@ const mesgul = () => $("ust").hidden || document.hidden || pencere.open || $("ye
   || Boolean(document.activeElement?.matches("input, select, textarea"))
   || [...icerik.querySelectorAll("[data-taslak]")].some((k) => k.value);
 
-/** Sunucu üç saatte bir kendisi günceller: sayfa açık kaldıysa yeni sayılar da ekrana gelir. */
-let sonBakis = Date.now();
+/** Panel açılınca ve açık durdukça sayılar kendiliğinden tazelenir; eskidiyse platformlardan yeniden okutulur. */
+let sonBakis = 0;
+let bakiliyor = false;
 async function yeniVeriyeBak() {
-  if (mesgul() || Date.now() - sonBakis < YENI_VERI_ARASI) return;
+  if (bakiliyor || mesgul() || Date.now() - sonBakis < YENI_VERI_ARASI) return;
+  bakiliyor = true;
   sonBakis = Date.now();
   const sira = yuklemeSayisi;
   try {
-    const son = await veri.sonGuncelleme();
-    if (!son || son === sonGuncelleme(durum.hesaplar)) return;
+    let son = await veri.sonGuncelleme();
+    if (!son) return;
+    if (Date.now() - Date.parse(son) > BAYAT_SAYILIR) {
+      tazelikYaz("yenileniyor…");
+      await veri.yenile();
+      son = await veri.sonGuncelleme();
+    }
+    if (son === sonGuncelleme(durum.hesaplar)) return;
     const yeni = await veri.hepsiniGetir();
-    // Bu sırada kullanıcı bir şey yaptıysa onun yüklemesi geçerlidir.
-    if (mesgul() || sira !== yuklemeSayisi) return;
-    goster(yeni);
-  } catch { /* Bağlantı yoksa bir sonraki bakışta yeniden denenir. */ }
+    // Bu sırada kullanıcı bir şey yaptıysa ekranı elinden alma; işi bitince yeniden bakılır.
+    if (mesgul() || sira !== yuklemeSayisi) sonBakis = 0;
+    else goster(yeni);
+  } catch { /* Bağlantı yoksa bir sonraki bakışta yeniden denenir. */ } finally {
+    bakiliyor = false;
+    tazelikYaz();
+  }
 }
 
 /** "12 dk önce" yazıları ekran yeniden çizilmeden ilerler. */
@@ -703,6 +720,7 @@ async function panelAc() {
   $("ust").hidden = false;
   try {
     await yukle();
+    yeniVeriyeBak();
   } catch (hata) {
     icerik.replaceChildren(el("div", { class: "kutu bos" }, el("p", {}, hata?.message || "Veriler okunamadı."),
       el("button", { type: "button", onclick: (olay) => calistir(olay.currentTarget, "Deneniyor…", yukle) }, "Yeniden dene")));
@@ -712,6 +730,7 @@ async function panelAc() {
 $("yenile").addEventListener("click", (olay) => calistir(olay.currentTarget, "Yenileniyor…", async () => {
   const { basarili, hatali, atlanan } = await veri.yenile();
   await yukle();
+  if (!basarili && !hatali && atlanan) return bildir("Sayılar zaten güncel.");
   bildir([
     `${basarili} hesap güncellendi`,
     hatali ? `${hatali} hesapta sorun var` : "",
