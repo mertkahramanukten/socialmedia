@@ -146,3 +146,13 @@ export function guvenliBaglanti(url) {
     return null;
   }
 }
+
+const LOGO_SIRASI = ["youtube", "instagram", "tiktok"];
+
+/** Markanın logosu olabilecek hesaplar, tercih sırasıyla. İlk resim açılmazsa sıradaki denenir. */
+export function logoAdaylari(marka, hesaplar) {
+  const oncelik = (h) => (h.id === marka.logo_hesap_id ? -1 : LOGO_SIRASI.indexOf(h.platform));
+  return hesaplar
+    .filter((h) => h.marka_id === marka.id && guvenliBaglanti(h.avatar_url))
+    .sort((a, b) => oncelik(a) - oncelik(b));
+}

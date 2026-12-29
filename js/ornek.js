@@ -39,9 +39,9 @@ function youtubeBilgisi(girdi) {
 
 function veriOlustur() {
   const markalar = [
-    { id: kimlik(1), ad: "KozmoLig", renk: "#5b6ee1", sira: 0, olusturuldu: gecmisTarih(400) },
-    { id: kimlik(2), ad: "Örnek Marka", renk: "#e15b6e", sira: 1, olusturuldu: gecmisTarih(300) },
-    { id: kimlik(3), ad: "Deneme", renk: "#2e9e6b", sira: 2, olusturuldu: gecmisTarih(200) },
+    { id: kimlik(1), ad: "KozmoLig", logo_hesap_id: null, sira: 0, olusturuldu: gecmisTarih(400) },
+    { id: kimlik(2), ad: "Örnek Marka", logo_hesap_id: null, sira: 1, olusturuldu: gecmisTarih(300) },
+    { id: kimlik(3), ad: "Deneme", logo_hesap_id: null, sira: 2, olusturuldu: gecmisTarih(200) },
   ];
 
   const hesaplar = [
@@ -766,12 +766,12 @@ export function ornekVeri() {
       return { basarili, hatali, atlanan };
     },
 
-    async markaKaydet({ id: markaId, ad, renk } = {}) {
+    async markaKaydet({ id: markaId, ad, logo_hesap_id } = {}) {
       if (markaId) {
         const mevcut = durum.markalar.find((m) => m.id === markaId);
         if (!mevcut) throw new Error("Marka bulunamadı.");
         if (ad !== undefined) mevcut.ad = ad;
-        if (renk !== undefined) mevcut.renk = renk;
+        if (logo_hesap_id !== undefined) mevcut.logo_hesap_id = logo_hesap_id;
         return;
       }
       if (!ad) throw new Error("Marka adı gerekli.");
@@ -779,7 +779,7 @@ export function ornekVeri() {
       durum.markalar.push({
         id: yeniKimlik(),
         ad,
-        renk: renk ?? "#5b6ee1",
+        logo_hesap_id: null,
         sira: enBuyukSira + 1,
         olusturuldu: new Date().toISOString(),
       });

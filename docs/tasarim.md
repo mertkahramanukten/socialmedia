@@ -33,6 +33,12 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 | `supabase/functions/yenile` | Bütün hesapların verisini toplar (zamanlayıcı veya "Yenile") |
 | `supabase/functions/baglan` | YouTube hesabı ekler; TikTok ve Instagram izin akışını yürütür |
 
+## Görünüm
+- Renkler panelin gorilinden (`resim/goril.jpg`) gelir: gece mavisi zemin, kehribar vurgu. Açık ve koyu tema var.
+- Genel ekranda her marka bir raftır: solda logosu ve hesapları, sağda son videolarının kapakları. Markasız hesap kendi adı ve resmiyle ayrı raf olur.
+- Marka logosu, bağlı hesaplarından birinin profil resmidir (`markalar.logo_hesap_id`); seçilmemişse YouTube, Instagram, TikTok sırasıyla ilk açılan resim kullanılır. `markalar.renk` artık kullanılmıyor.
+- `stil.css` veya `js/` değişince `?v=` sayısı artırılır (`index.html` ve `js/app.js` başındaki içe aktarmalar); yoksa tarayıcı eski dosyayla yenisini karıştırabilir.
+
 ## Veri
 - `markalar`, `hesaplar`, `gonderiler`: son durum.
 - `hesap_gunluk`, `gonderi_gunluk`: gün başına bir satır; artışlar buradan hesaplanır. Gün sınırı Europe/Istanbul.

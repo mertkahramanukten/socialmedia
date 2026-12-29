@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; style-src 'self'; img-src https: data:; connect-src https://*.supabase.co https://esm.sh; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; style-src 'self'; img-src 'self' https: data:; font-src https://esm.sh; connect-src https://*.supabase.co https://esm.sh; base-uri 'none'; form-action 'self'">
 <title>Sosyal medya paneli</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="stil.css">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="resim/simge-180.png">
+<!-- Tarayıcı eski dosyayı saklamasın: stil.css veya js/ değişince ?v= sayısını artır (app.js içindeki içe aktarmalarda da). -->
+<link rel="stylesheet" href="stil.css?v=2">
 </head>
 <body>
 <header class="ust" id="ust" hidden>
-  <h1>Sosyal medya paneli</h1>
+  <h1 class="gizli">Sosyal medya paneli</h1>
+  <a class="ev" href="#genel"><img src="resim/goril.jpg" alt="Genel ekrana dön" width="44" height="44"></a>
   <nav aria-label="Ekranlar">
     <a href="#genel">Genel</a>
     <a href="#gonderiler">Gönderiler</a>
@@ -22,7 +25,7 @@
   <div class="ust-sag">
     <span class="etiket" id="ornek" hidden>Örnek veri</span>
     <span class="kucuk" id="tazelik"></span>
-    <button type="button" id="yenile">Yenile</button>
+    <button type="button" class="ana" id="yenile">Yenile</button>
     <button type="button" class="sade" id="cikis">Çıkış</button>
   </div>
 </header>
@@ -30,6 +33,6 @@
 <dialog id="pencere" aria-labelledby="pencere-baslik"></dialog>
 <div id="bildirim" role="status" aria-live="polite"></div>
 <noscript>Bu panel JavaScript ile çalışır.</noscript>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import {
   suzVeSirala,
   gecenSure,
   guvenliBaglanti,
+  logoAdaylari,
 } from "../js/hesapla.js";
 import { ornekVeri } from "../js/ornek.js";
 
@@ -244,19 +245,18 @@ test("ornekVeri marka ekleme, güncelleme ve silme işlemleri", async () => {
   let veri = await v.hepsiniGetir();
   const eski = veri.markalar[0];
 
-  await v.markaKaydet({ ad: "Yeni Marka", renk: "#112233" });
+  await v.markaKaydet({ ad: "Yeni Marka" });
   veri = await v.hepsiniGetir();
   assert.equal(veri.markalar.length, 4);
   const yeni = veri.markalar.find((m) => m.ad === "Yeni Marka");
   assert.ok(yeni);
-  assert.equal(yeni.renk, "#112233");
+  assert.equal(yeni.logo_hesap_id, null);
 
-  await v.markaKaydet({ id: eski.id, ad: "KozmoLig Güncel", renk: "#445566" });
+  await v.markaKaydet({ id: eski.id, ad: "KozmoLig Güncel" });
   veri = await v.hepsiniGetir();
   assert.equal(veri.markalar.length, 4);
   const guncel = veri.markalar.find((m) => m.id === eski.id);
   assert.equal(guncel.ad, "KozmoLig Güncel");
-  assert.equal(guncel.renk, "#445566");
 
   const deneme = veri.markalar.find((m) => m.ad === "Deneme");
   const hesapIdleri = veri.hesaplar.filter((h) => h.marka_id === deneme.id).map((h) => h.id);
@@ -405,4 +405,28 @@ test("veri.js supabase kütüphanesini modül yüklenirken içe aktarmaz", async
   ]) {
     assert.equal(typeof veriKatmani[ad], "function", `veri katmanı işlevi eksik: ${ad}`);
   }
+});
+
+test("logoAdaylari: seçilen hesap önce, sonra YouTube, Instagram, TikTok", () => {
+  const hesap = (id, platform, ek = {}) => ({ id, platform, marka_id: "m", avatar_url: `https://x/${id}`, ...ek });
+  const hesaplar = [
+    hesap("t", "tiktok"), hesap("i", "instagram"), hesap("y", "youtube"),
+    hesap("baska", "youtube", { marka_id: "n" }), hesap("bos", "youtube", { avatar_url: null }),
+    hesap("guvensiz", "youtube", { avatar_url: "http://x/g" }),
+  ];
+  const kimlikler = (marka) => logoAdaylari(marka, hesaplar).map((h) => h.id);
+  assert.deepEqual(kimlikler({ id: "m", logo_hesap_id: null }), ["y", "i", "t"]);
+  assert.deepEqual(kimlikler({ id: "m", logo_hesap_id: "t" }), ["t", "y", "i"]);
+  // Logosu seçilen hesap başka markaya taşındıysa seçim geçersizdir.
+  assert.deepEqual(kimlikler({ id: "m", logo_hesap_id: "baska" }), ["y", "i", "t"]);
+  assert.deepEqual(kimlikler({ id: "yok" }), []);
+});
+
+test("örnek veri marka logosunu saklar", async () => {
+  const veri = ornekVeri();
+  const { markalar: [marka], hesaplar } = await veri.hepsiniGetir();
+  await veri.markaKaydet({ id: marka.id, ad: "Yeni ad", logo_hesap_id: hesaplar[1].id });
+  const sonra = (await veri.hepsiniGetir()).markalar[0];
+  assert.equal(sonra.ad, "Yeni ad");
+  assert.equal(sonra.logo_hesap_id, hesaplar[1].id);
 });

@@ -90,7 +90,7 @@ export function guvenliBaglanti(url)   // https değilse null
   oturumVar(): Promise<boolean>, girisYap(eposta, sifre): Promise<void>, cikisYap(): Promise<void>,
   hepsiniGetir(): Promise<{ markalar, hesaplar, gonderiler, plan }>,
   yenile(): Promise<{ basarili: number, hatali: number, atlanan: number }>,
-  markaKaydet({ id?, ad, renk }): Promise<void>, markaSil(id): Promise<void>,
+  markaKaydet({ id?, ad, logo_hesap_id? }): Promise<void>, markaSil(id): Promise<void>,
   hesapTasi(hesapId, markaId): Promise<void>, hesapSil(hesapId): Promise<void>,
   youtubeEkle(girdi, markaId): Promise<void>, izinBaslat(platform, markaId): Promise<string>, // gidilecek adres
   planKaydet({ id?, baslik, notlar, marka_id, platformlar, durum, hedef_tarih, sira }): Promise<void>, planSil(id): Promise<void>

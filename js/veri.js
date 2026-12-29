@@ -146,22 +146,20 @@ export function supabaseVerisi() {
       };
     },
 
-    async markaKaydet({ id, ad, renk } = {}) {
+    async markaKaydet({ id, ad, logo_hesap_id } = {}) {
       const istemci = await istemciAl();
       if (id) {
         const kayit = {};
         if (ad !== undefined) kayit.ad = ad;
-        if (renk !== undefined) kayit.renk = renk;
+        if (logo_hesap_id !== undefined) kayit.logo_hesap_id = logo_hesap_id;
         await dbCagri(
           () => istemci.from("markalar").update(kayit).eq("id", id),
           "Marka güncellenemedi.",
         );
         return;
       }
-      const kayit = { ad };
-      if (renk !== undefined) kayit.renk = renk;
       await dbCagri(
-        () => istemci.from("markalar").insert(kayit),
+        () => istemci.from("markalar").insert({ ad }),
         "Marka kaydedilemedi.",
       );
     },
