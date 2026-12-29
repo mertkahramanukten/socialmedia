@@ -1,0 +1,9 @@
+# Anahtarlar asla depoya girmez
+.env
+.env.*
+*.pem
+supabase/.temp/
+supabase/.branches/
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,54 @@
+# Sosyal medya paneli: tasarım
+
+Tarih: 2026-12-29
+
+## Amaç
+Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, beğeni, yorum ve takipçi sayılarını tek ekranda görmek; video plan listesini aynı yerde tutmak.
+
+## Hedefler
+- Bütün hesaplar markaya göre gruplu, toplamlar ve günlük artış görünür.
+- Bütün gönderiler tek listede; izlenme, beğeni, yorum ve tarihe göre sıralanır, marka ve platforma göre süzülür.
+- Video planı: Fikir → Çekim → Kurgu → Yayınlandı.
+- 3 saatte bir kendiliğinden güncelleme ve elle "Yenile".
+- Her hesapta "Aç" düğmesi.
+
+## Kapsam dışı
+- X (Twitter).
+- Ücretli araç veya ücretli API.
+- Sosyal medya şifrelerini saklamak. Şifreler tarayıcının şifre yöneticisinde kalır.
+- Panelden gönderi paylaşmak.
+- Başka kullanıcılar: panel tek kişiliktir.
+
+## Yaklaşımlar
+1. **GitHub Pages + Supabase (seçildi).** Ücretsiz, bilgisayar kapalıyken de veri toplar, aynı alan adındaki diğer panelle aynı düzen.
+2. Bilgisayarda çalışan uygulama: bilgisayar kapalıyken geçmiş boş kalır, telefondan açılmaz.
+3. Yeni bir barındırma hizmeti: ek fayda getirmeden yeni bir hesap ve bakım yükü getirir.
+
+## Parçalar
+| Parça | Görev |
+|---|---|
+| `index.html`, `stil.css`, `js/` | Giriş ve dört ekran: Genel, Gönderiler, Video planı, Hesaplar |
+| `js/veri.js` | Supabase ile konuşan tek dosya; `?demo=1` ile örnek veri döner |
+| `supabase/migrations/` | Tablolar ve erişim kuralları |
+| `supabase/functions/yenile` | Bütün hesapların verisini toplar (zamanlayıcı veya "Yenile") |
+| `supabase/functions/baglan` | YouTube hesabı ekler; TikTok ve Instagram izin akışını yürütür |
+
+## Veri
+- `markalar`, `hesaplar`, `gonderiler`: son durum.
+- `hesap_gunluk`, `gonderi_gunluk`: gün başına bir satır; artışlar buradan hesaplanır. Gün sınırı Europe/Istanbul.
+- `video_plani`: plan kartları.
+- `hesap_izinleri`, `izin_istekleri`: erişim anahtarları ve yarım kalan izin akışları. Tarayıcıdan hiçbir rolle okunamaz, yalnızca sunucu işlevleri okur.
+
+## Güvenlik
+- Kayıt olma kapalı. Ayrıca her tabloda satır erişimi yalnızca `panel_sahibi` tablosundaki kullanıcıya açık.
+- Platform anahtarları Supabase'in gizli ayarlarında durur.
+- `yenile`, zamanlayıcıdan gelen gizli başlığı ya da panel sahibinin oturumunu ister.
+- İzin akışındaki `state` tek kullanımlık ve 10 dakika geçerlidir.
+
+## Platform notları
+- **YouTube:** herkese açık veri, API anahtarı yeter. Günlük 10.000 birim; kanal, liste ve video okumaları birer birim.
+- **TikTok:** uygulama test modunda, en çok 10 hedef hesap. Erişim izni 2 saat, yenileme izni 180 gün geçerli; her yenilemede dönen yeni yenileme izni saklanır. Video listesinin test modunda çalıştığı ilk hesapla denenecek.
+- **Instagram:** profesyonel hesap gerekir, Facebook sayfası gerekmez. İzin 60 gün geçerli, süresi dolmadan yenilenir. Rakamlar 48 saate kadar gecikebilir. Kaydırmalı albüm içindeki tek tek öğeler için ayrı veri yoktur.
+
+## Hata davranışı
+Bir hesabın hatası diğerlerini durdurmaz. Hata hesabın kartında yazıyla görünür; izin bittiyse "Yeniden bağla" çıkar. Alınamayan rakam sıfır değil boş gösterilir.
