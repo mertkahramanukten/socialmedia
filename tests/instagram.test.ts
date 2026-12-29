@@ -554,3 +554,22 @@ test("hata mesajında izin, sır veya tam adres geçmez", async () => {
     assert.ok(!hata.message.includes("graph.facebook.com"));
   }
 });
+
+test("okunamayan istatistiğin Meta hata numarası günlüğe yazılır", async (t) => {
+  const uyari = t.mock.method(console, "warn", () => {});
+  const { getir } = sahteGetir((girdi) => {
+    const yol = new URL(girdi).pathname;
+    if (yol === "/v27.0/1784") return yanit(hesapVerisi());
+    if (yol === "/v27.0/1784/media") return yanit({ data: [medya("p1"), medya("p2")] });
+    if (yol === "/v27.0/p1/insights") return yanit({ data: [] });
+    return yanit({ error: { code: 100, error_subcode: 2108006, message: "gizli-metin" } }, 400);
+  });
+
+  await instagramTopla("erisim-token", "1784", getir);
+
+  const satirlar = uyari.mock.calls.map((c) => c.arguments.join(" ")).sort();
+  assert.equal(satirlar.length, 2);
+  assert.match(satirlar[0], /p1.*izlenme boş/);
+  assert.match(satirlar[1], /p2.*HTTP 400, kod 100\/2108006/);
+  assert.doesNotMatch(satirlar.join(" "), /erisim-token|gizli-metin/);
+});

@@ -64,9 +64,16 @@ function hataKodu(yanit: Response, govde: unknown): HataKodu {
 
 function hataFirlat(yanit: Response, govde: unknown): never {
   const kod = hataKodu(yanit, govde);
+  // Yalnızca numaralar yazılır: Meta'nın metni hesap bilgisi taşıyabilir.
+  const hata = (
+    govde as { error?: { code?: unknown; error_subcode?: unknown } } | null
+  )?.error;
+  const numaralar = [kodSayisi(hata?.code), kodSayisi(hata?.error_subcode)]
+    .filter((numara) => numara !== null)
+    .join("/");
   throw new PlatformHatasi(
     kod,
-    `Instagram isteği başarısız (HTTP ${yanit.status})`,
+    `Instagram isteği başarısız (HTTP ${yanit.status}${numaralar && `, kod ${numaralar}`})`,
   );
 }
 
@@ -341,6 +348,9 @@ async function insightsDoldur(
         gonderi.izlenme = sayilar.izlenme;
         gonderi.kaydetme = sayilar.kaydetme;
         gonderi.paylasim = sayilar.paylasim;
+        if (sayilar.izlenme === null) {
+          console.warn(`Instagram ${gonderi.harici_id}: izlenme boş döndü`);
+        }
       } catch (hata) {
         if (
           hata instanceof PlatformHatasi &&
@@ -349,6 +359,10 @@ async function insightsDoldur(
           durum.hata = hata;
           return;
         }
+        console.warn(
+          `Instagram ${gonderi.harici_id}: istatistik okunamadı.`,
+          hata instanceof Error ? hata.message : "",
+        );
       }
     }
   }
