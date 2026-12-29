@@ -13,16 +13,14 @@ import type {
 export interface InstagramAyar {
   uygulamaKimligi: string;
   uygulamaSirri: string;
+  /** Meta'daki giriş ayarının numarası: hangi izinlerin isteneceğini o belirler. */
+  yapilandirmaKimligi: string;
   donusAdresi: string;
 }
 
-export const INSTAGRAM_KAPSAM =
-  "instagram_business_basic,instagram_business_manage_insights";
-
-const IZIN_ADRESI = "https://www.instagram.com/oauth/authorize";
-const KOD_ADRESI = "https://api.instagram.com/oauth/access_token";
-const GRAPH_ADRESI = "https://graph.instagram.com";
 const SURUM = "v27.0";
+const IZIN_ADRESI = "https://www.facebook.com/dialog/oauth";
+const GRAPH_ADRESI = `https://graph.facebook.com/${SURUM}`;
 
 export function instagramIzinAdresi(
   ayar: InstagramAyar,
@@ -30,11 +28,12 @@ export function instagramIzinAdresi(
 ): string {
   const adres = new URL(IZIN_ADRESI);
   adres.searchParams.set("client_id", ayar.uygulamaKimligi);
+  adres.searchParams.set("config_id", ayar.yapilandirmaKimligi);
   adres.searchParams.set("redirect_uri", ayar.donusAdresi);
   adres.searchParams.set("response_type", "code");
-  adres.searchParams.set("scope", INSTAGRAM_KAPSAM);
+  adres.searchParams.set("override_default_response_type", "true");
   adres.searchParams.set("state", durumKodu);
-  adres.searchParams.set("force_reauth", "true");
+  adres.searchParams.set("prompt", "login");
   return adres.toString();
 }
 
@@ -125,102 +124,61 @@ function metin(deger: unknown): string | null {
   return typeof deger === "string" && deger.length > 0 ? deger : null;
 }
 
-function bitisHesapla(simdi: Date, expiresIn: unknown): string {
-  const saniye = kodSayisi(expiresIn);
-  // Süre gelmediyse izni "bitmiş" diye kaydetmek yerine işlemi başarısız say.
-  if (saniye === null || saniye <= 0) {
-    throw new PlatformHatasi("gecici", "Instagram izin süresi okunamadı");
-  }
-  return new Date(simdi.getTime() + saniye * 1000).toISOString();
-}
-
-function tokenBul(govde: unknown): { token: string; expiresIn: unknown } {
-  const veri =
-    govde && typeof govde === "object"
-      ? (govde as {
-          access_token?: unknown;
-          expires_in?: unknown;
-          data?: unknown;
-        })
-      : null;
-  const ilkHam = Array.isArray(veri?.data) ? veri.data[0] : null;
-  const ilk =
-    ilkHam && typeof ilkHam === "object"
-      ? (ilkHam as { access_token?: unknown; expires_in?: unknown })
-      : null;
-  const tokenHam = ilk?.access_token ?? veri?.access_token;
-  const token =
-    typeof tokenHam === "string" && tokenHam.length > 0 ? tokenHam : "";
-  const expiresIn = ilk?.expires_in ?? veri?.expires_in;
-  return { token, expiresIn };
-}
-
+/** Kodu erişim iznine çevirir. Süre gelmezse izin süresizdir. */
 export async function instagramKodDegistir(
   kod: string,
   ayar: InstagramAyar,
   getir: Getir,
   simdi: Date = new Date(),
 ): Promise<Izin> {
-  const temizKod = kod.replace(/#_$/, "");
-  const form = new URLSearchParams({
+  const soru = new URLSearchParams({
     client_id: ayar.uygulamaKimligi,
     client_secret: ayar.uygulamaSirri,
-    grant_type: "authorization_code",
     redirect_uri: ayar.donusAdresi,
-    code: temizKod,
+    code: kod,
   });
-  const kisaGovde = await istekJson(KOD_ADRESI, getir, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: form.toString(),
-  });
-  const kisa = tokenBul(kisaGovde);
-  if (!kisa.token) {
+  const govde = (await istekJson(
+    `${GRAPH_ADRESI}/oauth/access_token?${soru}`,
+    getir,
+  )) as { access_token?: unknown; expires_in?: unknown } | null;
+  const erisim = metin(govde?.access_token);
+  if (erisim === null) {
     throw new PlatformHatasi("gecici", "Instagram erişim anahtarı alınamadı");
   }
-  const uzunAdres =
-    `${GRAPH_ADRESI}/access_token?grant_type=ig_exchange_token` +
-    `&client_secret=${encodeURIComponent(ayar.uygulamaSirri)}` +
-    `&access_token=${encodeURIComponent(kisa.token)}`;
-  const uzunGovde = await istekJson(uzunAdres, getir);
-  const uzun = tokenBul(uzunGovde);
-  if (!uzun.token) {
-    throw new PlatformHatasi(
-      "gecici",
-      "Instagram uzun süreli anahtarı alınamadı",
-    );
-  }
+  const saniye = kodSayisi(govde?.expires_in);
   return {
-    erisim: uzun.token,
-    erisim_bitis: bitisHesapla(simdi, uzun.expiresIn),
+    erisim,
+    erisim_bitis:
+      saniye !== null && saniye > 0
+        ? new Date(simdi.getTime() + saniye * 1000).toISOString()
+        : null,
     yenileme: null,
     yenileme_bitis: null,
   };
 }
 
-export async function instagramIzinYenile(
+/** Panele izin verilen bütün Instagram hesaplarının kimlikleri. */
+export async function instagramHesaplari(
   erisim: string,
   getir: Getir,
-  simdi: Date = new Date(),
-): Promise<Izin> {
-  const adres =
-    `${GRAPH_ADRESI}/refresh_access_token?grant_type=ig_refresh_token` +
-    `&access_token=${encodeURIComponent(erisim)}`;
-  const govde = await istekJson(adres, getir);
-  const yeni = tokenBul(govde);
-  if (!yeni.token) {
-    throw new PlatformHatasi("gecici", "Instagram anahtarı yenilenemedi");
+): Promise<string[]> {
+  const govde = (await istekJson(
+    `${GRAPH_ADRESI}/me/assigned_instagram_accounts?fields=id,username&limit=100` +
+      `&access_token=${encodeURIComponent(erisim)}`,
+    getir,
+  )) as { data?: unknown } | null;
+  const hesaplar = Array.isArray(govde?.data) ? govde.data : [];
+  const kimlikler = hesaplar
+    .map((hesap) => metin((hesap as { id?: unknown } | null)?.id))
+    .filter((kimlik) => kimlik !== null);
+  if (kimlikler.length === 0) {
+    throw new PlatformHatasi("bulunamadi", "İzin verilen Instagram hesabı yok");
   }
-  return {
-    erisim: yeni.token,
-    erisim_bitis: bitisHesapla(simdi, yeni.expiresIn),
-    yenileme: null,
-    yenileme_bitis: null,
-  };
+  return kimlikler;
 }
 
-const ME_ALANLARI =
-  "user_id,username,name,profile_picture_url,followers_count,media_count";
+const HESAP_ALANLARI =
+  "id,username,name,profile_picture_url,followers_count,media_count";
 const MEDYA_ALANLARI = [
   "id",
   "caption",
@@ -251,26 +209,11 @@ interface MedyaHam {
   comments_count?: unknown;
 }
 
-function hesapVerisiBul(govde: unknown): Record<string, unknown> {
-  if (!govde || typeof govde !== "object") {
+function hesapCevir(govde: unknown): HesapOzeti {
+  const veri = (govde ?? {}) as Record<string, unknown>;
+  const hariciId = metin(veri.id);
+  if (hariciId === null) {
     throw new PlatformHatasi("gecici", "Instagram hesap bilgisi alınamadı");
-  }
-  const veri = govde as { data?: unknown };
-  const aday = Array.isArray(veri.data) ? veri.data[0] : govde;
-  if (!aday || typeof aday !== "object") {
-    throw new PlatformHatasi("gecici", "Instagram hesap bilgisi alınamadı");
-  }
-  return aday as Record<string, unknown>;
-}
-
-function hesapCevir(veri: Record<string, unknown>): HesapOzeti {
-  const kimlikHam = veri.user_id;
-  const hariciId =
-    typeof kimlikHam === "string" || typeof kimlikHam === "number"
-      ? String(kimlikHam)
-      : "";
-  if (!hariciId) {
-    throw new PlatformHatasi("gecici", "Instagram hesap kimliği bulunamadı");
   }
   const kullaniciAdi = metin(veri.username);
   return {
@@ -330,7 +273,7 @@ function medyaAdresi(
   const devam =
     sonraki !== null ? `&after=${encodeURIComponent(sonraki)}` : "";
   return (
-    `${GRAPH_ADRESI}/${SURUM}/${encodeURIComponent(kullaniciId)}/media` +
+    `${GRAPH_ADRESI}/${encodeURIComponent(kullaniciId)}/media` +
     `?fields=${alanlar}&limit=50${devam}` +
     `&access_token=${encodeURIComponent(erisim)}`
   );
@@ -368,7 +311,7 @@ function insightsSayilari(govde: unknown): InsightsSayilari {
 
 function insightsAdresi(medyaId: string, erisim: string): string {
   return (
-    `${GRAPH_ADRESI}/${SURUM}/${encodeURIComponent(medyaId)}/insights` +
+    `${GRAPH_ADRESI}/${encodeURIComponent(medyaId)}/insights` +
     `?metric=views,saved,shares` +
     `&access_token=${encodeURIComponent(erisim)}`
   );
@@ -421,13 +364,16 @@ async function insightsDoldur(
 
 export async function instagramTopla(
   erisim: string,
+  hariciId: string,
   getir: Getir,
 ): Promise<Toplama> {
-  const meAdresi =
-    `${GRAPH_ADRESI}/${SURUM}/me?fields=${ME_ALANLARI}` +
-    `&access_token=${encodeURIComponent(erisim)}`;
-  const meGovde = await istekJson(meAdresi, getir);
-  const hesap = hesapCevir(hesapVerisiBul(meGovde));
+  const hesap = hesapCevir(
+    await istekJson(
+      `${GRAPH_ADRESI}/${encodeURIComponent(hariciId)}?fields=${HESAP_ALANLARI}` +
+        `&access_token=${encodeURIComponent(erisim)}`,
+      getir,
+    ),
+  );
 
   let alanlar = MEDYA_ALANLARI_TAM;
   let sayfaSayisi = 0;

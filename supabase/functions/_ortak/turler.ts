@@ -43,8 +43,8 @@ export interface Toplama {
 
 export interface Izin {
   erisim: string;
-  /** ISO 8601 */
-  erisim_bitis: string;
+  /** ISO 8601; süresiz izinde null */
+  erisim_bitis: string | null;
   yenileme: string | null;
   yenileme_bitis: string | null;
 }

@@ -44,8 +44,3 @@ test("TikTok: imleç tam sayı olarak gönderilir", async () => {
   });
   assert.strictEqual(govdeler[1].cursor, 1767000000000);
 });
-
-test("Instagram: süre bilgisi yoksa izin bitmiş diye kaydedilmez", async () => {
-  const { instagramIzinYenile } = await import("../supabase/functions/_ortak/instagram.ts");
-  await assert.rejects(instagramIzinYenile("e", async () => json({ access_token: "y" })), { kod: "gecici" });
-});

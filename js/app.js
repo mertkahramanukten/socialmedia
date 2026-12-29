@@ -6,6 +6,7 @@ const DURUMLAR = { fikir: "Fikir", cekim: "Çekim", kurgu: "Kurgu", yayinlandi: 
 const SIRALAMALAR = { yayin_tarihi: "Tarih", izlenme: "İzlenme", izlenme_artis: "Bugünkü artış", begeni: "Beğeni", yorum: "Yorum" };
 const BAGLANTI_MESAJLARI = {
   tamam: "Hesap bağlandı.",
+  eksik: "Bazı hesaplar bağlandı, bazıları okunamadı. Eksik olanı yeniden bağla.",
   iptal: "Bağlama iptal edildi. Hesapta bir şey değişmedi.",
   sure: "Bağlama süresi doldu. Yeniden dene.",
   hata: "Hesap bağlanamadı. Birazdan yeniden dene.",
@@ -320,7 +321,7 @@ function hesaplarEkrani() {
         youtube,
         el("div", { class: "satir" },
           ["tiktok", "instagram"].map((p) => el("button", { type: "button", onclick: (olay) => izneGit(olay.currentTarget, p, marka.value || null) }, `${PLATFORMLAR[p]} bağla`))),
-        el("p", { class: "kucuk" }, "TikTok ve Instagram'da kendi sitelerinde giriş yapıp izin verirsin. Şifren panele gelmez."))),
+        el("p", { class: "kucuk" }, "TikTok ve Instagram'da kendi sitelerinde giriş yapıp izin verirsin; Instagram için Facebook'un sayfası açılır. Şifren panele gelmez."))),
     el("section", { class: "bolum" }, el("h2", {}, "Hesaplar"),
       durum.hesaplar.length ? el("div", { class: "kutu" }, durum.hesaplar.map(hesapSatiri)) : el("div", { class: "kutu bos" }, "Henüz hesap yok.")),
     markalarBolumu(),

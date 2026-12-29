@@ -32,8 +32,10 @@ export const tiktokAyari = (): TiktokAyar => ({
   donusAdresi: DONUS_ADRESI,
 });
 
+// İki numara da gizli değildir: Meta'nın giriş adresinde açıkça görünür.
 export const instagramAyari = (): InstagramAyar => ({
-  uygulamaKimligi: gizli("INSTAGRAM_UYGULAMA_KIMLIGI", "Instagram uygulaması henüz tanımlanmadı."),
+  uygulamaKimligi: "2130506464328619",
+  yapilandirmaKimligi: "2130926090891982",
   uygulamaSirri: gizli("INSTAGRAM_UYGULAMA_SIRRI", "Instagram uygulaması henüz tanımlanmadı."),
   donusAdresi: DONUS_ADRESI,
 });

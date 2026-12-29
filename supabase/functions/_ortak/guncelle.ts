@@ -2,14 +2,13 @@
 import { PlatformHatasi, type HesapOzeti, type Izin, type Platform, type Toplama } from "./turler.ts";
 import { youtubeTopla } from "./youtube.ts";
 import { tiktokIzinYenile, tiktokTopla } from "./tiktok.ts";
-import { instagramIzinYenile, instagramTopla } from "./instagram.ts";
+import { instagramTopla } from "./instagram.ts";
 import { KullaniciHatasi, tiktokAyari, youtubeAnahtari, type Db } from "./sunucu.ts";
 
 export interface HesapSatiri { id: string; platform: Platform; harici_id: string }
 export type Sonuc = "basarili" | "hatali" | "atlanan";
 
 const DAKIKA = 60_000;
-const GUN = 24 * 60 * DAKIKA;
 
 /** Yanıt vermeyen platform bütün güncellemeyi bekletmesin. */
 const getir = (girdi: string, ayar?: RequestInit) =>
@@ -29,7 +28,7 @@ export async function izinKaydet(db: Db, hesapId: string, izin: Izin): Promise<v
 async function gecerliErisim(db: Db, hesap: HesapSatiri): Promise<string> {
   const izin = tamamla(await db.from("hesap_izinleri").select("*").eq("hesap_id", hesap.id).maybeSingle());
   if (!izin) throw new PlatformHatasi("izin_bitti", "Hesap izni yok.");
-  const kalan = Date.parse(izin.erisim_bitis) - Date.now();
+  const kalan = izin.erisim_bitis === null ? Infinity : Date.parse(izin.erisim_bitis) - Date.now();
 
   if (hesap.platform === "tiktok") {
     if (kalan > 10 * DAKIKA) return izin.erisim;
@@ -41,22 +40,12 @@ async function gecerliErisim(db: Db, hesap: HesapSatiri): Promise<string> {
   }
 
   if (kalan <= 0) throw new PlatformHatasi("izin_bitti", "İznin süresi doldu.");
-  // Instagram izni 60 gün geçerli ve en az 24 saatlik olmalı; bitmesine 30 gün kala yenilenir.
-  if (kalan < 30 * GUN) {
-    try {
-      const yeni = await instagramIzinYenile(izin.erisim, getir);
-      await izinKaydet(db, hesap.id, yeni);
-      return yeni.erisim;
-    } catch (hata) {
-      if (hata instanceof PlatformHatasi && hata.kod === "izin_bitti") throw hata;
-      console.warn("Instagram izni yenilenemedi, eldeki izin hâlâ geçerli.", hata);
-    }
-  }
   return izin.erisim;
 }
 
-export function erisimleTopla(platform: "tiktok" | "instagram", erisim: string): Promise<Toplama> {
-  return platform === "tiktok" ? tiktokTopla(erisim, getir) : instagramTopla(erisim, getir);
+/** TikTok izni tek hesaba aittir; Instagram izni birden çok hesabı kapsar, kimlik gerekir. */
+export function erisimleTopla(platform: "tiktok" | "instagram", erisim: string, hariciId: string): Promise<Toplama> {
+  return platform === "tiktok" ? tiktokTopla(erisim, getir) : instagramTopla(erisim, hariciId, getir);
 }
 
 /** Hesabı ekler ya da var olanı günceller. Marka verilmezse eski markası korunur. */
@@ -90,7 +79,7 @@ export async function hesabiGuncelle(db: Db, hesap: HesapSatiri): Promise<Sonuc>
   try {
     const toplama = hesap.platform === "youtube"
       ? await youtubeTopla(hesap.harici_id, youtubeAnahtari(), getir)
-      : await erisimleTopla(hesap.platform, await gecerliErisim(db, hesap));
+      : await erisimleTopla(hesap.platform, await gecerliErisim(db, hesap), hesap.harici_id);
     await toplamaKaydet(db, hesap, toplama);
     return "basarili";
   } catch (hata) {

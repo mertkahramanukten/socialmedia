@@ -3,17 +3,17 @@
 //   POST { islem: "izin", platform, marka_id }   → { adres }: platformun izin sayfası
 //   GET  ?code&state | ?error&state              → platformdan dönüş; panele yönlendirir
 import { erisimleTopla, hesabiGuncelle, hesapYaz, izinKaydet, toplamaKaydet } from "../_ortak/guncelle.ts";
-import { instagramIzinAdresi, instagramKodDegistir } from "../_ortak/instagram.ts";
+import { instagramHesaplari, instagramIzinAdresi, instagramKodDegistir } from "../_ortak/instagram.ts";
 import {
   type Db, hataYaniti, instagramAyari, KullaniciHatasi, onIstek, PANEL_ADRESI,
   sahipKimligi, tiktokAyari, yanit, yoneticiDb, youtubeAnahtari,
 } from "../_ortak/sunucu.ts";
 import { tiktokIzinAdresi, tiktokKodDegistir } from "../_ortak/tiktok.ts";
-import { PlatformHatasi } from "../_ortak/turler.ts";
+import { type Izin, PlatformHatasi } from "../_ortak/turler.ts";
 import { youtubeKanalBul } from "../_ortak/youtube.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const panele = (sonuc: "tamam" | "iptal" | "sure" | "hata") =>
+const panele = (sonuc: "tamam" | "eksik" | "iptal" | "sure" | "hata") =>
   new Response(null, { status: 303, headers: { Location: `${PANEL_ADRESI}/?baglanti=${sonuc}#hesaplar` } });
 
 async function youtubeEkle(db: Db, girdi: unknown, markaId: string | null): Promise<Response> {
@@ -47,6 +47,36 @@ async function izinBaslat(db: Db, platform: unknown, markaId: string | null, kul
   return yanit({ adres });
 }
 
+async function izinliHesapEkle(
+  db: Db, platform: "tiktok" | "instagram", izin: Izin, hariciId: string, markaId: string | null,
+): Promise<void> {
+  const toplama = await erisimleTopla(platform, izin.erisim, hariciId);
+  const id = await hesapYaz(db, platform, toplama.hesap, markaId);
+  await izinKaydet(db, id, izin);
+  await toplamaKaydet(db, { id, platform, harici_id: toplama.hesap.harici_id }, toplama);
+}
+
+/** Tek girişte izin verilen bütün hesapları ekler; biri okunamazsa ötekiler yine eklenir. */
+async function instagramEkle(db: Db, kod: string, markaId: string | null): Promise<Response> {
+  const izin = await instagramKodDegistir(kod, instagramAyari(), fetch);
+  const kimlikler = await instagramHesaplari(izin.erisim, fetch);
+  // Meta daha önce bağlanan hesapları da döndürür: onların markası değişmez.
+  const { data: eskiler, error } = await db.from("hesaplar")
+    .select("harici_id").eq("platform", "instagram").in("harici_id", kimlikler);
+  if (error) throw error;
+  const kayitli = new Set(eskiler.map((satir) => satir.harici_id));
+  let eklenen = 0;
+  for (const kimlik of kimlikler) {
+    try {
+      await izinliHesapEkle(db, "instagram", izin, kimlik, kayitli.has(kimlik) ? null : markaId);
+      eklenen++;
+    } catch (hata) {
+      console.error(`Instagram hesabı eklenemedi (${kimlik})`, hata);
+    }
+  }
+  return panele(eklenen === kimlikler.length ? "tamam" : eklenen > 0 ? "eksik" : "hata");
+}
+
 async function donus(db: Db, soru: URLSearchParams): Promise<Response> {
   const durumKodu = soru.get("state");
   if (!durumKodu) return panele("hata");
@@ -57,14 +87,9 @@ async function donus(db: Db, soru: URLSearchParams): Promise<Response> {
   const kod = soru.get("code");
   if (!kod) return panele("iptal");
   try {
-    const platform = istek.platform as "tiktok" | "instagram";
-    const izin = platform === "tiktok"
-      ? await tiktokKodDegistir(kod, tiktokAyari(), fetch)
-      : await instagramKodDegistir(kod, instagramAyari(), fetch);
-    const toplama = await erisimleTopla(platform, izin.erisim);
-    const id = await hesapYaz(db, platform, toplama.hesap, istek.marka_id);
-    await izinKaydet(db, id, izin);
-    await toplamaKaydet(db, { id, platform, harici_id: toplama.hesap.harici_id }, toplama);
+    if (istek.platform === "instagram") return await instagramEkle(db, kod, istek.marka_id);
+    const izin = await tiktokKodDegistir(kod, tiktokAyari(), fetch);
+    await izinliHesapEkle(db, "tiktok", izin, "", istek.marka_id);
     return panele("tamam");
   } catch (hata) {
     console.error("Hesap bağlanamadı", hata);
