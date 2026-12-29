@@ -381,13 +381,23 @@ export async function instagramTopla(
   hariciId: string,
   getir: Getir,
 ): Promise<Toplama> {
-  const hesap = hesapCevir(
-    await istekJson(
-      `${GRAPH_ADRESI}/${encodeURIComponent(hariciId)}?fields=${HESAP_ALANLARI}` +
-        `&access_token=${encodeURIComponent(erisim)}`,
-      getir,
-    ),
+  const { yanit, govde: hesapGovde } = await hamIstek(
+    `${GRAPH_ADRESI}/${encodeURIComponent(hariciId)}?fields=${HESAP_ALANLARI}` +
+      `&access_token=${encodeURIComponent(erisim)}`,
+    getir,
   );
+  if (!yanit.ok || govdeHataVar(hesapGovde)) {
+    // 100/33: izin duruyor ama hesabı artık görmüyor (hesap Meta'da başka portföye geçmiş).
+    // Kendiliğinden düzelmez, yeniden bağlamak gerekir.
+    const hata = (
+      hesapGovde as { error?: { code?: unknown; error_subcode?: unknown } } | null
+    )?.error;
+    if (kodSayisi(hata?.code) === 100 && kodSayisi(hata?.error_subcode) === 33) {
+      throw new PlatformHatasi("izin_bitti", "Instagram izni hesabı görmüyor (kod 100/33)");
+    }
+    hataFirlat(yanit, hesapGovde);
+  }
+  const hesap = hesapCevir(hesapGovde);
 
   let alanlar = MEDYA_ALANLARI_TAM;
   let sayfaSayisi = 0;

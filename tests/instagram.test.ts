@@ -573,3 +573,17 @@ test("okunamayan istatistiğin Meta hata numarası günlüğe yazılır", async 
   assert.match(satirlar[1], /p2.*HTTP 400, kod 100\/2108006/);
   assert.doesNotMatch(satirlar.join(" "), /erisim-token|gizli-metin/);
 });
+
+test("izin hesabı artık görmüyorsa (100/33) yeniden bağlama istenir", async () => {
+  const gorunmuyor = () => yanit({ error: { code: 100, error_subcode: 33, message: "x" } }, 400);
+  await assert.rejects(instagramTopla("t", "1784", sahteGetir(gorunmuyor).getir), { kod: "izin_bitti" });
+
+  // Aynı hata tek gönderide gelirse gönderi silinmiştir: hesap etkilenmez.
+  const { getir } = sahteGetir((girdi) => {
+    const yol = new URL(girdi).pathname;
+    if (yol === "/v27.0/1784") return yanit(hesapVerisi());
+    if (yol === "/v27.0/1784/media") return yanit({ data: [medya("p1")] });
+    return gorunmuyor();
+  });
+  assert.equal((await instagramTopla("t", "1784", getir)).gonderiler[0].izlenme, null);
+});
