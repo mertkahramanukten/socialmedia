@@ -1,7 +1,9 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, suzVeSirala, toplam } from "./hesapla.js?v=3";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=4";
+import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=4";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
+const PLATFORMDA = { youtube: "YouTube'da", tiktok: "TikTok'ta", instagram: "Instagram'da" };
 const DURUMLAR = { fikir: "Fikir", cekim: "Çekim", kurgu: "Kurgu", yayinlandi: "Yayınlandı" };
 const SIRALAMALAR = { yayin_tarihi: "Tarih", izlenme: "İzlenme", izlenme_artis: "Bugünkü artış", begeni: "Beğeni", yorum: "Yorum" };
 const BAGLANTI_MESAJLARI = {
@@ -28,10 +30,11 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=3")).ornekVeri()
-  : (await import("./veri.js?v=3")).supabaseVerisi();
+  ? (await import("./ornek.js?v=4")).ornekVeri()
+  : (await import("./veri.js?v=4")).supabaseVerisi();
 
 let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
+let videolar = [];
 const suzgec = { platform: "", markaId: "", arama: "", sirala: "yayin_tarihi", yon: "azalan" };
 let gosterilen = SAYFA;
 
@@ -62,6 +65,9 @@ const platformSirasi = (hesaplar) => {
   return [...hesaplar].sort((a, b) => sira.indexOf(a.platform) - sira.indexOf(b.platform));
 };
 const hesapAdi = (h) => h.kullanici_adi || h.gorunen_ad || "Adsız hesap";
+const markaBul = (id) => durum.markalar.find((m) => m.id === id);
+/** Hesabın markası; markası yoksa kendi adı. */
+const kimin = (h) => markaBul(h.marka_id)?.ad ?? (h.gorunen_ad || hesapAdi(h));
 
 /** Platform simgesi. Yazı verilmezse platformun adı yalnızca ekran okuyucuya söylenir. */
 function platformEl(p, yazi = null) {
@@ -79,16 +85,8 @@ function platformEl(p, yazi = null) {
 /** Yuvarlak logo: resimler sırayla denenir, hiçbiri açılmazsa adın baş harfi kalır. */
 function logoEl(hesaplar, ad) {
   const kutu = el("span", { class: "logo", "aria-hidden": "true" });
-  const adresler = hesaplar.map((h) => guvenliBaglanti(h.avatar_url)).filter(Boolean);
-  const dene = () => {
-    const adres = adresler.shift();
-    if (!adres) return kutu.replaceChildren(ad.replace(/^@/, "").slice(0, 1).toLocaleUpperCase("tr-TR"));
-    const resim = el("img", { alt: "", referrerpolicy: "no-referrer", decoding: "async" });
-    resim.addEventListener("error", dene, { once: true });
-    resim.src = adres;
-    kutu.replaceChildren(resim);
-  };
-  dene();
+  const harf = () => ad.replace(/^@/, "").slice(0, 1).toLocaleUpperCase("tr-TR");
+  kutu.append(resimEl(hesaplar.map((h) => h.avatar_url), harf, { loading: null }));
   return kutu;
 }
 const markaLogosu = (marka) => logoEl(logoAdaylari(marka, durum.hesaplar), marka.ad);
@@ -171,15 +169,16 @@ function genelEkrani() {
     })),
   ].filter((r) => r.hesaplar.length)
     .sort((a, b) => (toplam(b.hesaplar, "toplam_izlenme") ?? 0) - (toplam(a.hesaplar, "toplam_izlenme") ?? 0));
-  const yukselen = suzVeSirala(durum.gonderiler.filter((g) => g.izlenme_artis > 0), { sirala: "izlenme_artis", yon: "azalan" }).slice(0, RAF_BOYU);
+  const yukselen = videoSuz(videolar.filter((v) => v.izlenme_artis > 0), { sirala: "izlenme_artis" }).slice(0, RAF_BOYU);
 
   return [
     toplamSatiri(),
+    dikkatEl(),
     el("div", { class: "raflar" },
       yukselen.length
         ? el("section", { class: "ikili" },
-          el("div", {}, el("h2", {}, "Bugün yükselenler"), el("p", { class: "raf-toplam" }, "Bugün en çok izlenme alan gönderiler")),
-          el("ul", { class: "serit" }, yukselen.map((g) => el("li", {}, kareEl(g, artisEl(g.izlenme_artis))))))
+          el("div", {}, el("h2", {}, "Bugün yükselenler"), el("p", { class: "raf-toplam" }, "Bugün en çok izlenme alan videolar")),
+          el("ul", { class: "serit" }, yukselen.map((v) => el("li", {}, kareEl(v, artisEl(v.izlenme_artis))))))
         : null,
       raflar.map(rafEl)),
   ];
@@ -201,8 +200,44 @@ function toplamSatiri() {
     el("ul", {}, artis === null ? null : el("li", {}, artisEl(artis), " bugün"),
       parca("beğeni", toplam(durum.hesaplar, "toplam_begeni"), toplam(durum.hesaplar, "begeni_artis")),
       parca("takipçi", toplam(durum.hesaplar, "takipci"), toplam(durum.hesaplar, "takipci_artis")),
-      parca("gönderi", gonderi)),
+      parca("video", videolar.length), parca("gönderi", gonderi)),
     artis === null ? el("p", { class: "kucuk" }, "Günlük artışlar ikinci günden itibaren burada görünür.") : null);
+}
+
+/** Hesapların kendi normaline göre göze çarpanlar, düz cümleyle. */
+function dikkatEl() {
+  const satir = (gorsel, baslik, aciklama, onclick) => el("li", {}, el("button", { type: "button", class: "madde", onclick },
+    gorsel, el("span", {}, el("strong", {}, baslik), el("span", { class: "kucuk" }, aciklama))));
+  const gonderilereGit = (h) => {
+    Object.assign(suzgec, { platform: h.platform, markaId: h.marka_id ?? "", arama: h.marka_id ? "" : h.kullanici_adi ?? "", sirala: "yayin_tarihi", yon: "azalan" });
+    gosterilen = SAYFA;
+    location.hash = "gonderiler";
+  };
+  const hesapLogosu = (h) => (markaBul(h.marka_id) ? markaLogosu(markaBul(h.marka_id)) : logoEl([h], hesapAdi(h)));
+  const satirlar = dikkatListesi(durum.hesaplar, videolar).map((m) => {
+    if (m.tur === "baglanti") {
+      return satir(hesapLogosu(m.hesap), `${kimin(m.hesap)} ${PLATFORMDA[m.hesap.platform]} güncellenemiyor`, m.hesap.hata_mesaji, () => { location.hash = "hesaplar"; });
+    }
+    if (m.tur === "izlenmeyen") {
+      const kac = m.sayi === m.toplam ? `${m.toplam} videonun hiçbiri` : `${m.toplam} videodan ${m.sayi} tanesi`;
+      const sonBos = tarihYaz(m.sonBos, { day: "numeric", month: "long" });
+      return satir(hesapLogosu(m.hesap),
+        `${kimin(m.hesap)} ${PLATFORMDA[m.hesap.platform]} ${m.duzeldi ? "toparladı" : "izlenmiyor"}`,
+        `Son iki haftadaki ${kac} 2 izlenmeyi geçmedi${m.duzeldi
+          ? `; hepsi ${sonBos} ve öncesinden. Sonrakiler izleniyor.`
+          : ". Hesap kısıtlanmış olabilir, uygulamadan hesap durumuna bak."}`,
+        () => gonderilereGit(m.hesap));
+    }
+    const sonuclar = m.sonuclar.map((s) => `${PLATFORMDA[s.hesap.platform]} ${s.izlenme.toLocaleString("tr-TR")} izlendi, ${
+      s.normal < 10 ? `bu hesapta normali ${s.normal}` : `normalinin ${s.kat} katı`}.`);
+    return satir(kapakEl(m.video, "kapak"), `“${kisaAd(m.video.baslik) || "Başlıksız video"}” tuttu, devamını çek`,
+      `${kimin(m.sonuclar[0].hesap)}: ${sonuclar.join(" ")}`, () => videoPenceresi(m.video));
+  });
+  return satirlar.length
+    ? el("section", { class: "ikili" },
+      el("div", {}, el("h2", {}, "Dikkat"), el("p", { class: "raf-toplam" }, "Son iki haftada göze çarpanlar")),
+      el("ul", { class: "maddeler" }, satirlar))
+    : null;
 }
 
 /** Yenilemeden sonra toplam değiştiyse eski sayıdan yenisine sayar: neyin değiştiği görünür. */
@@ -219,7 +254,7 @@ function sayYukari(oge, eski, yeni) {
 
 function rafEl({ ad, logo, hesaplar, suz }) {
   const kimlikler = new Set(hesaplar.map((h) => h.id));
-  const sonlar = suzVeSirala(durum.gonderiler.filter((g) => kimlikler.has(g.hesap_id)));
+  const sonlar = videoSuz(videolar.filter((v) => v.gonderiler.some((g) => kimlikler.has(g.hesap_id))));
   const artis = toplam(hesaplar, "izlenme_artis");
   const hesapEl = (h) => {
     const icerigi = [platformEl(h.platform), el("span", { class: "ad" }, hesapAdi(h)), sayiEl(h.toplam_izlenme),
@@ -234,37 +269,101 @@ function rafEl({ ad, logo, hesaplar, suz }) {
         el("p", { class: "raf-toplam" }, sayiEl(toplam(hesaplar, "toplam_izlenme")), " izlenme ", artis ? artisEl(artis) : null)),
       el("ul", { class: "raf-hesaplar" }, platformSirasi(hesaplar).map(hesapEl))),
     sonlar.length
-      ? el("ul", { class: "serit" }, sonlar.slice(0, RAF_BOYU).map((g) => el("li", {}, kareEl(g, sayiEl(g.izlenme)))),
+      ? el("ul", { class: "serit" }, sonlar.slice(0, RAF_BOYU).map((v) => el("li", {}, kareEl(v, sayiEl(v.izlenme)))),
         sonlar.length > RAF_BOYU
           ? el("li", {}, el("button", { type: "button", class: "kare hepsi", onclick: () => {
             Object.assign(suzgec, { platform: "", markaId: "", arama: "" }, suz);
             gosterilen = SAYFA;
             location.hash = "gonderiler";
-          } }, `${sonlar.length} gönderinin hepsi`))
+          } }, `${sonlar.length} videonun hepsi`))
           : null)
       : el("p", { class: "kucuk" }, "Bu hesapta henüz gönderi yok."));
 }
 
-/** Videonun kapağı, üstünde tek sayı. Tıklayınca gönderi kendi sitesinde açılır. */
-function kareEl(g, sayi) {
-  const yazi = g.baslik || "Başlıksız gönderi";
-  const sinif = `kare${g.platform === "youtube" && g.tur === "video" ? " yatay" : ""}`;
-  const icerigi = [
-    resimEl(g.kapak_url, () => el("span", { class: "yazi", "aria-hidden": "true" }, yazi)),
+/** Videonun kapağı, üstünde bütün platformların toplamı. Tıklayınca platformlar yan yana açılır. */
+function kareEl(v, sayi) {
+  const yazi = v.baslik || "Başlıksız video";
+  const yatay = v.gonderiler.length === 1 && v.gonderiler[0].platform === "youtube" && v.gonderiler[0].tur === "video";
+  return el("button", { type: "button", class: `kare${yatay ? " yatay" : ""}`, title: `${yazi}\n${tarihYaz(v.yayin_tarihi)}`, onclick: () => videoPenceresi(v) },
+    kapakEl(v, "", () => el("span", { class: "yazi", "aria-hidden": "true" }, yazi)),
     el("span", { class: "gizli" }, yazi),
-    el("span", { class: "kare-alt" }, sayi, platformEl(g.platform)),
-  ];
-  const ipucu = `${yazi}\n${tarihYaz(g.yayin_tarihi)}`;
-  return disBaglanti(g.url, icerigi, sinif, { title: ipucu }) ?? el("span", { class: sinif, title: ipucu }, icerigi);
+    el("span", { class: "kare-alt" }, sayi, el("span", { class: "simgeler" }, v.gonderiler.map((g) => platformEl(g.platform)))));
 }
 
-function resimEl(adres, bos, ozellikler = {}) {
-  const guvenli = guvenliBaglanti(adres);
-  if (!guvenli) return bos();
+/** Dikey kapaklar öne alınır; YouTube'unki yatay geldiği için en sona kalır. */
+function kapakEl(video, sinif, bos = () => el("span", { class: sinif })) {
+  const adresler = ["instagram", "tiktok", "youtube"].flatMap((p) => video.gonderiler.filter((g) => g.platform === p).map((g) => g.kapak_url));
+  return resimEl(adresler, bos, sinif ? { class: sinif } : {});
+}
+
+/** Resimler sırayla denenir; hiçbiri açılmazsa `bos` gösterilir. */
+function resimEl(adresler, bos, ozellikler = {}) {
+  const kalan = adresler.map(guvenliBaglanti).filter(Boolean);
+  if (!kalan.length) return bos();
   const resim = el("img", { alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", ...ozellikler });
-  resim.addEventListener("error", () => resim.replaceWith(bos()), { once: true });
-  resim.src = guvenli;
+  resim.addEventListener("error", () => { if (kalan.length) resim.src = kalan.shift(); else resim.replaceWith(bos()); });
+  resim.src = kalan.shift();
   return resim;
+}
+
+// ------------------------------------------------------------ video penceresi
+/** Aynı videonun platformlardaki sayılarını yan yana gösterir; yanlış eşleşme burada düzeltilir. */
+function videoPenceresi(video) {
+  const enCok = Math.max(1, ...video.gonderiler.map((g) => g.izlenme ?? 0));
+  const kaydet = (dugme, gruplar, mesaj) => calistir(dugme, "Kaydediliyor…", async () => {
+    await veri.videoGrupla(gruplar);
+    pencere.close();
+    await yukle();
+    bildir(mesaj);
+    const yeni = videolar.find((v) => v.gonderiler.some((g) => g.id === video.gonderiler[0].id));
+    if (yeni) videoPenceresi(yeni);
+  });
+  const satir = (g) => {
+    const dolu = el("span", { class: "dolu" });
+    dolu.style.width = `${((g.izlenme ?? 0) / enCok) * 100}%`;
+    const adi = `${PLATFORMLAR[g.platform]} gönderisi`;
+    return el("li", {},
+      el("div", { class: "karsi-ust" }, platformEl(g.platform, g.kullanici_adi ?? "Adsız hesap"),
+        el("span", { class: "sayi", title: "İzlenme" }, g.izlenme === null ? "–" : g.izlenme.toLocaleString("tr-TR"))),
+      el("span", { class: "cubuk", "aria-hidden": "true" }, dolu),
+      el("div", { class: "karsi-alt kucuk" },
+        el("span", { class: "bilgi" }, el("span", {}, tarihYaz(g.yayin_tarihi, { day: "numeric", month: "short" })),
+          [["beğeni", g.begeni], ["yorum", g.yorum], ["paylaşım", g.paylasim]].map(([ad, n]) => (n === null || n === undefined ? null : el("span", {}, sayiEl(n), ` ${ad}`)))),
+        video.gonderiler.length > 1
+          ? el("button", { type: "button", class: "sade", "aria-label": `${adi} bu videodan değil, ayır`, title: "Bu gönderi aynı video değilse ayır", onclick: (olay) =>
+            kaydet(olay.currentTarget, [video.gonderiler.filter((d) => d !== g).map((d) => d.id), [g.id]], "Gönderi ayrıldı.") }, "Ayır")
+          : null,
+        disBaglanti(g.url, "Aç", "dugme sade", { "aria-label": `${adi} sitesinde aç` })));
+  };
+
+  const hesaplari = new Set(video.gonderiler.map((g) => g.hesap_id));
+  const eksik = video.marka_id
+    ? durum.hesaplar.filter((h) => h.marka_id === video.marka_id && !hesaplari.has(h.id)) : [];
+  const uzaklik = (v) => Math.abs(Date.parse(v.yayin_tarihi) - Date.parse(video.yayin_tarihi));
+  const adaylar = eksik.length
+    ? videolar.filter((v) => v.marka_id === video.marka_id && !v.gonderiler.some((g) => hesaplari.has(g.hesap_id)))
+      .sort((a, b) => uzaklik(a) - uzaklik(b)).slice(0, 20) : [];
+  const birlestir = () => {
+    const kutu = secim({}, adaylar.map((v) => [v.id,
+      `${v.gonderiler.map((g) => PLATFORMLAR[g.platform]).join(" ve ")}, ${tarihYaz(v.yayin_tarihi, { day: "numeric", month: "short" })}: ${kisaAd(v.baslik, 40) || "Başlıksız"}`]), adaylar[0].id);
+    return el("div", { class: "yan-yana" }, alan("Eşleşmeyen gönderiyi bu videoya ekle", kutu),
+      el("button", { type: "button", onclick: (olay) => {
+        const aday = adaylar.find((v) => v.id === kutu.value);
+        kaydet(olay.currentTarget, [[...video.gonderiler, ...aday.gonderiler].map((g) => g.id)], "Gönderiler birleştirildi.");
+      } }, "Birleştir"));
+  };
+  const marka = markaBul(video.marka_id);
+  pencereAc(video.baslik || "Başlıksız video",
+    el("div", { class: "marka-satiri" }, marka ? [markaLogosu(marka), marka.ad] : null,
+      video.gonderiler.length > 1 ? el("span", { class: "kucuk" }, "toplam ", sayiEl(video.izlenme), " izlenme") : null),
+    el("ul", { class: "karsilastir" }, video.gonderiler.map(satir)),
+    eksik.length ? el("p", { class: "kucuk" }, `Bu video ${eksik.map((h) => PLATFORMDA[h.platform]).join(" ve ")} yok.`) : null,
+    adaylar.length ? birlestir() : null,
+    el("div", { class: "eylemler" }, el("button", { type: "button", class: "ana", onclick: () => pencere.close() }, "Kapat")));
+  // Odak ilk düğme olan "Ayır"a gitmesin.
+  const baslik = $("pencere-baslik");
+  baslik.tabIndex = -1;
+  baslik.focus();
 }
 
 const hesapYok = () => el("div", { class: "kutu bos" },
@@ -272,33 +371,41 @@ const hesapYok = () => el("div", { class: "kutu bos" },
   el("a", { href: "#hesaplar", class: "dugme ana" }, "Hesap ekle"));
 
 // ------------------------------------------------------------ gönderiler
-function gonderiTablosu(gonderiler) {
-  const hucre = (ad, icerigi) => el("td", { "data-ad": ad }, icerigi);
+function videoTablosu(liste) {
+  const hucre = (ad, icerigi, sinif) => el("td", { "data-ad": ad, class: sinif }, icerigi);
+  // Tek platform seçiliyken platform sütunları aynı sayıyı tekrarlardı; yerine paylaşım gelir.
+  const sutunlar = suzgec.platform ? [] : Object.keys(PLATFORMLAR).filter((p) => durum.hesaplar.some((h) => h.platform === p));
+  const platformHucresi = (v, p) => {
+    const gonderiler = v.gonderiler.filter((g) => g.platform === p);
+    const enCok = v.gonderiler.length > 1 && gonderiler.some((g) => g.izlenme > 0 && g.izlenme === Math.max(...v.gonderiler.map((d) => d.izlenme ?? 0)));
+    return hucre(PLATFORMLAR[p], gonderiler.length ? sayiEl(toplam(gonderiler, "izlenme"), enCok ? "en-cok" : "") : el("span", { class: "kucuk" }, "yok"), "platform-hucre");
+  };
   // Günlük artış ilk gün hesaplanamaz; o gün boş sütun gösterilmez.
   const artisVar = durum.gonderiler.some((g) => (g.izlenme_artis ?? null) !== null);
-  const basliklar = ["Gönderi", "İzlenme", artisVar && "Bugün", "Beğeni", "Yorum", "Paylaşım"].filter(Boolean);
+  const basliklar = ["Video", "İzlenme", ...sutunlar.map((p) => platformEl(p)), artisVar && "Bugün", "Beğeni", "Yorum", suzgec.platform && "Paylaşım"].filter(Boolean);
   return el("div", { class: "kutu" }, el("table", {},
     el("thead", {}, el("tr", {}, basliklar.map((b) => el("th", { scope: "col" }, b)))),
-    el("tbody", {}, gonderiler.map((g) => {
-      const yazi = g.baslik || "Başlıksız gönderi";
-      return el("tr", {},
-        el("td", {}, el("div", { class: "gonderi" },
-          resimEl(g.kapak_url, () => el("div", { class: "kapak" }), { class: "kapak", width: 52, height: 74 }), el("div", {},
-            disBaglanti(g.url, yazi, "baslik") ?? el("span", { class: "baslik" }, yazi),
-            el("span", { class: "bilgi kucuk" }, platformEl(g.platform, g.kullanici_adi ?? "Adsız hesap"), el("span", {}, tarihYaz(g.yayin_tarihi)))))),
-        hucre("İzlenme", sayiEl(g.izlenme)), artisVar ? hucre("Bugün", artisEl(g.izlenme_artis)) : null,
-        hucre("Beğeni", sayiEl(g.begeni)), hucre("Yorum", sayiEl(g.yorum)), hucre("Paylaşım", sayiEl(g.paylasim)));
-    }))));
+    el("tbody", {}, liste.map((v) => el("tr", {},
+      el("td", {}, el("div", { class: "gonderi" },
+        kapakEl(v, "kapak"), el("div", {},
+          el("button", { type: "button", class: "baslik", onclick: () => videoPenceresi(videolar.find((d) => d.id === v.id) ?? v) }, v.baslik || "Başlıksız video"),
+          el("span", { class: "bilgi kucuk" }, el("span", { class: "simgeler" }, v.gonderiler.map((g) => platformEl(g.platform))),
+            el("span", {}, markaBul(v.marka_id)?.ad ?? v.gonderiler[0].kullanici_adi ?? "Adsız hesap"), el("span", {}, tarihYaz(v.yayin_tarihi)))))),
+      hucre("İzlenme", sayiEl(v.izlenme)), sutunlar.map((p) => platformHucresi(v, p)),
+      artisVar ? hucre("Bugün", artisEl(v.izlenme_artis)) : null,
+      hucre("Beğeni", sayiEl(v.begeni)), hucre("Yorum", sayiEl(v.yorum)),
+      suzgec.platform ? hucre("Paylaşım", sayiEl(v.paylasim)) : null)))));
 }
 
 function gonderilerEkrani() {
   if (!durum.gonderiler.length) return [durum.hesaplar.length ? el("div", { class: "kutu bos" }, "Bağlı hesaplarda henüz gönderi yok.") : hesapYok()];
   const sonuc = el("section", { class: "icerik", "aria-label": "Gönderi listesi" });
   const listele = () => {
-    const uyan = suzVeSirala(durum.gonderiler, suzgec);
+    const uyan = videoSuz(videolar, suzgec);
+    const gonderiSayisi = uyan.reduce((n, v) => n + v.gonderiler.length, 0);
     sonuc.replaceChildren(
-      el("p", { class: "kucuk", role: "status" }, `${uyan.length} gönderi`),
-      uyan.length ? gonderiTablosu(uyan.slice(0, gosterilen)) : el("div", { class: "kutu bos" }, "Bu süzgece uyan gönderi yok."),
+      el("p", { class: "kucuk", role: "status" }, `${uyan.length} video${gonderiSayisi > uyan.length ? `, ${gonderiSayisi} gönderi` : ""}`),
+      uyan.length ? videoTablosu(uyan.slice(0, gosterilen)) : el("div", { class: "kutu bos" }, "Bu süzgece uyan video yok."),
       ...(uyan.length > gosterilen
         ? [el("button", { type: "button", class: "orta", onclick: () => { gosterilen += SAYFA; listele(); } }, "Daha fazla göster")] : []));
   };
@@ -553,7 +660,12 @@ function ciz() {
 let yuklemeSayisi = 0;
 async function yukle() {
   yuklemeSayisi++;
-  durum = await veri.hepsiniGetir();
+  goster(await veri.hepsiniGetir());
+}
+
+function goster(yeni) {
+  durum = yeni;
+  videolar = videolaraAyir(yeni.gonderiler);
   ciz();
 }
 
@@ -574,8 +686,7 @@ async function yeniVeriyeBak() {
     const yeni = await veri.hepsiniGetir();
     // Bu sırada kullanıcı bir şey yaptıysa onun yüklemesi geçerlidir.
     if (mesgul() || sira !== yuklemeSayisi) return;
-    durum = yeni;
-    ciz();
+    goster(yeni);
   } catch { /* Bağlantı yoksa bir sonraki bakışta yeniden denenir. */ }
 }
 

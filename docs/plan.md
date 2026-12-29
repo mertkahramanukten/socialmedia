@@ -84,6 +84,14 @@ export function suzVeSirala(gonderiler, { platform, markaId, arama, sirala, yon 
 export function gecenSure(iso, simdi)  // "az önce", "12 dk önce", "3 sa önce", "2 gün önce"; null → "hiç"
 export function guvenliBaglanti(url)   // https değilse null
 ```
+`js/videolar.js` (saf işlevler):
+```js
+export function videolaraAyir(gonderiler)   // → [{ id, marka_id, baslik, yayin_tarihi, gonderiler, izlenme, izlenme_artis, begeni, yorum, paylasim }]
+export function videoSuz(videolar, { platform, markaId, arama, sirala, yon }) // platform seçiliyse toplamlar yalnızca o platformdan
+export function dikkatListesi(hesaplar, videolar, simdi) // tur: "baglanti" | "izlenmeyen" | "tutan"
+export function videoAdi(baslik)            // ilk satır, etiketsiz
+export function kisaAd(ad, sinir)           // cümle ya da kelime sonundan kısaltır
+```
 `js/veri.js` ve `js/ornek.js` aynı nesneyi üretir (`supabaseVerisi()` ve `ornekVeri()`):
 ```js
 {
@@ -94,6 +102,7 @@ export function guvenliBaglanti(url)   // https değilse null
   markaKaydet({ id?, ad, logo_hesap_id? }): Promise<void>, markaSil(id): Promise<void>,
   hesapTasi(hesapId, markaId): Promise<void>, hesapSil(hesapId): Promise<void>,
   youtubeEkle(girdi, markaId): Promise<void>, izinBaslat(platform, markaId): Promise<string>, // gidilecek adres
+  videoGrupla(gruplar): Promise<void>,       // her iç dizi tek video olur: [[gönderi id, …], …]
   planKaydet({ id?, baslik, notlar, marka_id, platformlar, durum, hedef_tarih, sira }): Promise<void>, planSil(id): Promise<void>
 }
 ```

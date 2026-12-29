@@ -223,6 +223,17 @@ export function supabaseVerisi() {
       return veri.adres;
     },
 
+    /** Her alt dizi tek video olur: elle birleştirme ve ayırma. */
+    async videoGrupla(gruplar) {
+      const istemci = await istemciAl();
+      for (const kimlikler of gruplar) {
+        await dbCagri(
+          () => istemci.from("gonderiler").update({ grup: crypto.randomUUID() }).in("id", kimlikler),
+          "Videolar güncellenemedi.",
+        );
+      }
+    },
+
     async planKaydet(kayit = {}) {
       const istemci = await istemciAl();
       const { id, ...alanlar } = kayit;

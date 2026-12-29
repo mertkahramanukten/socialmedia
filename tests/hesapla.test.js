@@ -227,6 +227,7 @@ test("ornekVeri beklenen yapıyı ve kuralları sağlar", async () => {
     "kaydetme",
     "guncellendi",
     "izlenme_artis",
+    "grup",
   ]) {
     assert.ok(alan in veri.gonderiler[0], `gönderi sütunu eksik: ${alan}`);
   }

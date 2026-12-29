@@ -36,12 +36,15 @@ Bir kişiye ait çok sayıda YouTube, TikTok ve Instagram hesabının izlenme, b
 ## Görünüm
 - Renkler panelin gorilinden (`resim/goril.jpg`) gelir: gece mavisi zemin, kehribar vurgu. Açık ve koyu tema var.
 - Genel ekranda her marka bir raftır: solda logosu ve hesapları, sağda son videolarının kapakları. Markasız hesap kendi adı ve resmiyle ayrı raf olur.
+- Aynı videonun farklı platformlardaki gönderileri tek video sayılır (`js/videolar.js`). Eşleşme yalnızca aynı marka içinde, başlığın başından ya da aynı gün geçen ortak cümleden yapılır; paylaşım saati tek başına yetmez. Bir videoda her hesaptan tek gönderi olur. Tutmayanı kullanıcı video penceresinden birleştirir ya da ayırır.
+- Genel ekranın üstündeki “Dikkat” bölümü her hesabı kendi normaliyle (ortanca izlenme) karşılaştırır; son 14 güne bakar. Bağlantı sorunu, izlenmeyen hesap (en az 3 videonun yarısı 2 izlenmeyi geçmemişse; ilk 24 saat sayılmaz) ve tutan video (en az 500 izlenme ve normalin 4 katı) yazılır. Söyleyecek bir şey yoksa bölüm görünmez.
 - Marka logosu, bağlı hesaplarından birinin profil resmidir (`markalar.logo_hesap_id`); seçilmemişse YouTube, Instagram, TikTok sırasıyla ilk açılan resim kullanılır. `markalar.renk` artık kullanılmıyor.
-- `stil.css` veya `js/` değişince `?v=` sayısı artırılır (`index.html` ve `js/app.js` başındaki içe aktarmalar); yoksa tarayıcı eski dosyayla yenisini karıştırabilir.
+- `stil.css` veya `js/` değişince `?v=` sayısı artırılır (`index.html` ve `js/` altındaki içe aktarmalar); yoksa tarayıcı eski dosyayla yenisini karıştırabilir.
 - “12 dk önce güncellendi” yazıları sayfa yenilenmeden ilerler. Sayfa açık dururken 5 dakikada bir sunucuda yeni sayı var mı diye bakılır, varsa ekran kendiliğinden yenilenir; kullanıcı bir şey yazarken ya da pencere açıkken beklenir.
 
 ## Veri
 - `markalar`, `hesaplar`, `gonderiler`: son durum.
+- `gonderiler.grup`: yalnızca elle birleştirme ya da ayırma yapılınca dolar. Aynı grup birlikte, farklı gruplar ayrı durur; tarayıcının bu tabloda yazabildiği tek alandır.
 - `hesap_gunluk`, `gonderi_gunluk`: gün başına bir satır; artışlar buradan hesaplanır. Gün sınırı Europe/Istanbul.
 - `video_plani`: plan kartları.
 - `hesap_izinleri`, `izin_istekleri`: erişim anahtarları ve yarım kalan izin akışları. Tarayıcıdan hiçbir rolle okunamaz, yalnızca sunucu işlevleri okur.

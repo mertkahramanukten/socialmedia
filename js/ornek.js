@@ -1,4 +1,4 @@
-import { sonGuncelleme } from "./hesapla.js?v=3";
+import { sonGuncelleme } from "./hesapla.js?v=4";
 
 const SIMDI = Date.now();
 const GUN_MS = 24 * 60 * 60 * 1000;
@@ -227,6 +227,7 @@ function veriOlustur() {
       kaydetme,
       guncellendi: gecmisTarih(0, 1),
       izlenme_artis: artis,
+      grup: null,
     });
   };
 
@@ -298,7 +299,7 @@ function veriOlustur() {
 
   const kozmoTiktok = hesaplar[1];
   ekle(kozmoTiktok, {
-    baslik: "İstanbul sokakları #shorts",
+    baslik: "Yeni sezon <b>HTML</b> fragmanı 🎬🔥 Kaç gol olur, yaz bakalım #kozmolig",
     gun: 2,
     izlenme: 95000,
     artis: 8300,
@@ -308,7 +309,7 @@ function veriOlustur() {
     kaydetme: 410,
   });
   ekle(kozmoTiktok, {
-    baslik: "TikTok canlı yayın özeti",
+    baslik: "5 dakikada takım kurulumu, sen olsan kimi seçerdin? #takım",
     gun: 5,
     izlenme: 42000,
     artis: 1200,
@@ -361,7 +362,7 @@ function veriOlustur() {
   const kozmoInstagram = hesaplar[2];
   ekle(kozmoInstagram, {
     tur: "reel",
-    baslik: "Maç günü 🎯",
+    baslik: "Yeni sezon <b>HTML</b> fragmanı 🎬🔥\n\nKaç gol olur, yaz bakalım.",
     gun: 2,
     izlenme: 54000,
     artis: 2800,
@@ -569,8 +570,8 @@ function veriOlustur() {
     tur: "reel",
     baslik: "Günlük vlog",
     gun: 5,
-    izlenme: 6800,
-    artis: 240,
+    izlenme: 1,
+    artis: 0,
     begeni: 480,
     yorum: 14,
     paylasim: 30,
@@ -580,17 +581,17 @@ function veriOlustur() {
     tur: "gorsel",
     baslik: "Ofis köşesi",
     gun: 11,
-    izlenme: 2900,
-    artis: 70,
+    izlenme: 0,
+    artis: 0,
     begeni: 210,
     yorum: 5,
   });
   ekle(denemeInstagram, {
     tur: "album",
     baslik: "Hafta sonu",
-    gun: 17,
-    izlenme: 4100,
-    artis: 110,
+    gun: 13,
+    izlenme: 2,
+    artis: 0,
     begeni: 320,
     yorum: 9,
   });
@@ -849,6 +850,15 @@ export function ornekVeri() {
 
     async izinBaslat() {
       return "#hesaplar";
+    },
+
+    async videoGrupla(gruplar) {
+      for (const kimlikler of gruplar) {
+        const grup = yeniKimlik();
+        for (const gonderi of durum.gonderiler) {
+          if (kimlikler.includes(gonderi.id)) gonderi.grup = grup;
+        }
+      }
     },
 
     async planKaydet(kayit = {}) {
