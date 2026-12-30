@@ -1,5 +1,5 @@
 // Aynı videonun farklı platformlardaki gönderilerini tek videoda toplar; "Dikkat" cümlelerini çıkarır.
-import { suzVeSirala, toplam } from "./hesapla.js?v=7";
+import { suzVeSirala, toplam } from "./hesapla.js?v=8";
 
 const SAAT = 3_600_000;
 const GUN = 24 * SAAT;
@@ -174,14 +174,40 @@ function tutanTarz(ogeler, simdi) {
   return enIyi;
 }
 
+const GERIDE_KAT = 5;
+const GERIDE_EN_AZ_VIDEO = 4;
+
 /**
- * Her hesabı kendi normaliyle karşılaştırır. Dört şeyi söyler: bağlantısı bozulan hesap, videoları izlenmeyen hesap,
- * normalinin en az dört katı izlenen video (hesap başına bir tane), öbürlerinden çok izlenen içerik türü.
- * Aynı video birden çok hesapta tuttuysa tek maddede toplanır.
+ * Aynı videoları markanın başka hesabında en az beş kat izlenen hesabın karşılaştırması; yoksa null. Video aynı olduğu
+ * için fark konudan gelmez. Hiç dağıtılmamış videolar burada sayılmaz, onları "izlenmeyen" maddesi söyler.
+ */
+function geriKalma(hesap, hesaplar, videolar, simdi) {
+  const oturan = (g) => simdi - zaman(g) > GUN && simdi - zaman(g) <= TARZ_PENCERESI;
+  let enBuyuk = null;
+  for (const diger of hesaplar) {
+    if (!hesap.marka_id || diger.marka_id !== hesap.marka_id || diger.platform === hesap.platform) continue;
+    const liste = videolar.flatMap((video) => {
+      const [a, b] = [hesap, diger].map((h) => video.gonderiler.find((g) => g.hesap_id === h.id && oturan(g)));
+      return a?.izlenme > IZLENMEYEN && Number.isFinite(b?.izlenme) ? [{ video, kendi: a.izlenme, digeri: b.izlenme }] : [];
+    });
+    if (liste.length < GERIDE_EN_AZ_VIDEO) continue;
+    const [normal, digeri] = ["kendi", "digeri"].map((ad) => Math.round(ortanca(liste.map((o) => o[ad]))));
+    const geride = liste.filter((o) => o.digeri > o.kendi).length / liste.length;
+    if (digeri < TUTTU_EN_AZ || digeri < GERIDE_KAT * normal || geride < 0.75) continue;
+    if (enBuyuk && enBuyuk.digeri / enBuyuk.normal >= digeri / normal) continue;
+    enBuyuk = { diger, normal, digeri, liste: liste.sort((a, b) => b.digeri - a.digeri) };
+  }
+  return enBuyuk;
+}
+
+/**
+ * Her hesabı kendi normaliyle, bir de markanın öbür hesaplarıyla karşılaştırır. Beş şeyi söyler: bağlantısı bozulan
+ * hesap, videoları izlenmeyen hesap, aynı videolarda geride kalan hesap, normalinin en az dört katı izlenen video
+ * (hesap başına bir tane), öbürlerinden çok izlenen içerik türü. Aynı video birden çok hesapta tuttuysa tek maddede toplanır.
  */
 export function dikkatListesi(hesaplar, videolar, simdi = Date.now()) {
   const gonderiler = videolar.flatMap((v) => v.gonderiler.map((g) => ({ g, v })));
-  const baglanti = [], izlenmeyen = [], tarzlar = [], tutan = new Map();
+  const baglanti = [], izlenmeyen = [], geride = [], tarzlar = [], tutan = new Map();
   for (const hesap of hesaplar) {
     if (hesap.hata_mesaji) baglanti.push({ tur: "baglanti", hesap });
     const hepsi = gonderiler.filter(({ g }) => g.hesap_id === hesap.id && g.izlenme !== null && g.izlenme !== undefined);
@@ -195,6 +221,10 @@ export function dikkatListesi(hesaplar, videolar, simdi = Date.now()) {
       const duzeldi = oturan.filter(({ g }) => zaman(g) > sonBos).length >= 3;
       izlenmeyen.push({ tur: "izlenmeyen", hesap, sayi: bos.length, toplam: oturan.length, duzeldi, sonBos: new Date(sonBos).toISOString() });
     }
+
+    // Hiç izlenmiyorsa ilk iş odur; fark ancak videolar dağıtılınca anlam taşır.
+    const fark = izlenmeyen.some((m) => m.hesap === hesap && !m.duzeldi) ? null : geriKalma(hesap, hesaplar, videolar, simdi);
+    if (fark) geride.push({ tur: "geride", hesap, ...fark });
 
     const tarz = tutanTarz(hepsi, simdi);
     if (tarz) tarzlar.push({ tur: "tarz", hesap, ...tarz });
@@ -212,7 +242,7 @@ export function dikkatListesi(hesaplar, videolar, simdi = Date.now()) {
   izlenmeyen.sort((a, b) => a.duzeldi - b.duzeldi);
   for (const madde of tutan.values()) madde.sonuclar.sort((a, b) => b.izlenme - a.izlenme);
   tarzlar.sort((a, b) => b.normal - a.normal);
-  return [...baglanti, ...izlenmeyen,
+  return [...baglanti, ...izlenmeyen, ...geride,
     ...[...tutan.values()].sort((a, b) => b.sonuclar[0].izlenme - a.sonuclar[0].izlenme), ...tarzlar];
 }
 

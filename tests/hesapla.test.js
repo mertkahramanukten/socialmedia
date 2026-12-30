@@ -11,6 +11,7 @@ import {
   sonGuncelleme,
 } from "../js/hesapla.js";
 import { ornekVeri } from "../js/ornek.js";
+import { dikkatListesi, videolaraAyir } from "../js/videolar.js";
 
 test("kisaSayi plan örnekleri", () => {
   assert.equal(kisaSayi(null), "–");
@@ -185,7 +186,7 @@ test("ornekVeri beklenen yapıyı ve kuralları sağlar", async () => {
   );
   assert.equal(veri.markalar.length, 3);
   assert.equal(veri.hesaplar.length, 7);
-  assert.equal(veri.gonderiler.length, 40);
+  assert.equal(veri.gonderiler.length, 48);
   assert.equal(veri.plan.length, 8);
 
   for (const alan of [
@@ -243,6 +244,11 @@ test("ornekVeri beklenen yapıyı ve kuralları sağlar", async () => {
   const htmlBaslik = veri.gonderiler.find((g) => g.baslik.includes("<b>HTML</b>"));
   assert.ok(htmlBaslik, "HTML içeren başlık yok");
   assert.match(htmlBaslik.baslik, /\p{Extended_Pictographic}/u);
+
+  const geride = dikkatListesi(veri.hesaplar, videolaraAyir(veri.gonderiler)).filter((m) => m.tur === "geride");
+  assert.deepEqual(geride.map((m) => [m.hesap.platform, m.diger.platform]), [["tiktok", "youtube"]]);
+  assert.deepEqual(veri.trendler.map((t) => `${t.bolge} ${t.liste}`),
+    ["tr kisa", "tr video", "tr tiktok", "dunya kisa", "dunya video", "dunya tiktok", "dunya instagram"]);
 
   const ikinci = await ornekVeri().hepsiniGetir();
   assert.deepEqual(ikinci, veri, "örnek veri her açılışta aynı olmalı");

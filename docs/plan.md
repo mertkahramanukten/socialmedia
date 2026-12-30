@@ -69,7 +69,7 @@ export async function instagramTopla(erisim: string, getir: Getir): Promise<Topl
 - Hata nesnesi `error.code`: 190 → `izin_bitti`; 4, 17, 32, 613 → `kota`.
 
 ## Görev 4: Sunucu işlevleri (Claude yazar)
-Dosyalar: `supabase/functions/yenile/index.ts`, `supabase/functions/baglan/index.ts`, `supabase/functions/_ortak/sunucu.ts`, `supabase/migrations/20261229000100_zamanlayici.sql`
+Dosyalar: `supabase/functions/yenile/index.ts`, `supabase/functions/baglan/index.ts`, `supabase/functions/trendler/index.ts`, `supabase/functions/_ortak/trendler.ts`, `supabase/functions/_ortak/sunucu.ts`, `supabase/migrations/20261229000100_zamanlayici.sql`
 
 ## Görev 5: Hesaplama, örnek veri ve veri katmanı
 Dosyalar: `js/hesapla.js`, `js/ornek.js`, `js/veri.js`, `js/ayar.js`, `tests/hesapla.test.js`
@@ -88,7 +88,7 @@ export function guvenliBaglanti(url)   // https değilse null
 ```js
 export function videolaraAyir(gonderiler)   // → [{ id, marka_id, baslik, yayin_tarihi, gonderiler, izlenme, izlenme_artis, begeni, yorum, paylasim }]
 export function videoSuz(videolar, { platform, markaId, arama, sirala, yon }) // platform seçiliyse toplamlar yalnızca o platformdan
-export function dikkatListesi(hesaplar, videolar, simdi) // tur: "baglanti" | "izlenmeyen" | "tutan" | "tarz"
+export function dikkatListesi(hesaplar, videolar, simdi) // tur: "baglanti" | "izlenmeyen" | "geride" | "tutan" | "tarz"
 export function haftaninEnCoklari(hesaplar, videolar, simdi, adet) // → [{ platform, sayi, izlenme, liste: [{ g, video }] }]
 export function videoAdi(baslik)            // ilk satır, etiketsiz
 export function kisaAd(ad, sinir)           // cümle ya da kelime sonundan kısaltır
@@ -97,7 +97,7 @@ export function kisaAd(ad, sinir)           // cümle ya da kelime sonundan kıs
 ```js
 {
   oturumVar(): Promise<boolean>, girisYap(eposta, sifre): Promise<void>, cikisYap(): Promise<void>,
-  hepsiniGetir(): Promise<{ markalar, hesaplar, gonderiler, plan }>,
+  hepsiniGetir(): Promise<{ markalar, hesaplar, gonderiler, plan, trendler }>,
   sonGuncelleme(): Promise<string | null>,   // en yeni son_guncelleme
   yenile(): Promise<{ basarili: number, hatali: number, atlanan: number }>,
   markaKaydet({ id?, ad, logo_hesap_id? }): Promise<void>, markaSil(id): Promise<void>,

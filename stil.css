@@ -173,6 +173,9 @@ main:focus { outline: none; }
 .madde > .kapak + span, .madde > .logo + span { display: grid; gap: 4px; min-width: 0; }
 .madde strong { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
 
+.oneri { font-size: .9rem; }
+.oneri b { font-weight: 700; }
+
 .hafta { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
 .hafta-baslik { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--cizgi); }
 .hafta-baslik h3 { font-size: 1.05rem; }
@@ -182,6 +185,13 @@ main:focus { outline: none; }
 .siralama .kapak + span { flex: 1; gap: 2px; }
 .siralama strong { font-size: .95rem; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .siralama .sayi { font-size: 1.05rem; font-weight: 700; }
+
+/* ---- trendler ---- */
+.trendler { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 28px; }
+.trendler .sira { min-width: 1.35em; text-align: right; color: var(--ikincil); }
+.trendler .tanim { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.trendler strong, .trendler .bilgi { overflow-wrap: anywhere; }
+.bosluk { margin-top: 10px; }
 
 .raflar { display: grid; gap: 40px; }
 .kimlik { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: center; }
@@ -237,6 +247,7 @@ a.hesap:hover { background: var(--yuzey); }
 .secimler.yatay-secim { grid-template-columns: repeat(4, 1fr); }
 .yatay-secim button { justify-content: center; padding: 5px; }
 .yatay-secim button[aria-pressed="true"] { box-shadow: inset 0 -4px 0 var(--vurgu); }
+.secimler.iki-secim { grid-template-columns: 1fr 1fr; }
 .yan-yana { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 
 table { width: 100%; border-collapse: collapse; }
@@ -276,6 +287,13 @@ td:first-child, .kart { position: relative; }
 .karsi-alt { display: flex; align-items: center; gap: 4px; }
 .karsi-alt .bilgi { flex: 1; }
 .karsi-alt :is(button, .dugme) { padding: 0 10px; }
+
+/* ---- kontrol penceresi ---- */
+.adimlar { display: grid; gap: 10px; margin: -6px 0 0; padding-left: 1.4em; }
+.adimlar li::marker { font-weight: 700; }
+.yan-yana-sayilar { display: grid; gap: 10px; margin-top: -6px; }
+.yan-yana-sayilar li { display: grid; grid-template-columns: minmax(0, 1fr) 5.6em 5.6em; gap: 12px; align-items: center; }
+.platform-sayi { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
 
 /* ---- video planı ---- */
 .baslik-satiri { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
@@ -328,6 +346,9 @@ dialog::backdrop { background: rgb(1 10 26 / .7); }
 }
 .mesaj button { background: none; border: 0; color: inherit; text-decoration: underline; }
 
+@media (max-width: 1560px) {
+  .trendler { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 1180px) {
   .ikili { grid-template-columns: 280px minmax(0, 1fr); gap: 20px 28px; }
   .siralama strong { -webkit-line-clamp: 3; }
@@ -343,7 +364,7 @@ dialog::backdrop { background: rgb(1 10 26 / .7); }
     background: var(--zemin); border-top: 1px solid var(--cizgi);
     padding: 0 4px env(safe-area-inset-bottom);
   }
-  .ust nav a { flex: 1; min-height: 56px; font-size: .92rem; }
+  .ust nav a { flex: 1 1 auto; min-height: 56px; font-size: .92rem; text-align: center; }
   .ust nav a[aria-current="page"] { background-position: top; }
   .ust-sag { flex: 1; }
   .ust-sag .kucuk { margin-right: auto; }
@@ -354,7 +375,7 @@ dialog::backdrop { background: rgb(1 10 26 / .7); }
   .raflar { gap: 44px; }
   .hesap { min-height: 44px; }
   .hafta {
-    grid-auto-columns: min(84%, 360px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+    grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(84%, 360px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
     margin-inline: calc(var(--kenar) * -1); padding-inline: var(--kenar); scroll-padding-inline: var(--kenar);
   }
   .hafta > section { scroll-snap-align: start; }

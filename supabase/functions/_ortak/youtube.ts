@@ -71,7 +71,7 @@ function hataMesaji(kod: HataKodu, durum: number): string {
   return "YouTube isteği başarısız (HTTP " + durum + ")";
 }
 
-async function apiIste(
+export async function apiIste(
   yol: string,
   parametreler: Record<string, string>,
   anahtar: string,
@@ -162,7 +162,7 @@ function sureSaniye(iso: unknown): number | null {
   return gun * 86400 + saat * 3600 + dakika * 60 + saniye;
 }
 
-function gonderiYap(video: any): Gonderi {
+export function gonderiYap(video: any): Gonderi {
   const snippet = video?.snippet ?? {};
   const statistics = video?.statistics ?? {};
   const content = video?.contentDetails ?? {};

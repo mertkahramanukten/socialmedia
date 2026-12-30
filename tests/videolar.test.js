@@ -147,6 +147,38 @@ test("Dikkat: öbürlerinden çok izlenen içerik türü", () => {
   assert.equal(tarz([...duz, ...seriler], (i) => ({ yayin_tarihi: once(i + 31) })), undefined, "bir aydan eskisine bakılmaz");
 });
 
+test("Dikkat: aynı videolar markanın başka hesabında kat kat izleniyorsa geride kalan hesap söylenir", () => {
+  const hesaplar = [hesap("tiktok"), hesap("instagram")];
+  const cift = (i, tiktok, instagram, gun = i + 2) => [
+    gonderi("tiktok", `Video ${i} aynı başlık`, once(gun), { izlenme: tiktok }),
+    gonderi("instagram", `Video ${i} aynı başlık`, once(gun), { izlenme: instagram })];
+  const gerideler = (gonderiler) => dikkatListesi(hesaplar, videolaraAyir(gonderiler), SIMDI).filter((m) => m.tur === "geride");
+  const dort = [cift(1, 95, 3000), cift(2, 75, 2800), cift(3, 101, 7300), cift(4, 85, 8000)].flat();
+
+  const [madde, ...baska] = gerideler(dort);
+  assert.equal(baska.length, 0, "öne geçen hesap için bir şey denmez");
+  assert.equal(madde.hesap.id, "m1-tiktok");
+  assert.equal(madde.diger.id, "m1-instagram");
+  assert.deepEqual([madde.normal, madde.digeri], [90, 5150]);
+  assert.deepEqual(madde.liste.map((o) => [o.kendi, o.digeri]), [[85, 8000], [101, 7300], [95, 3000], [75, 2800]]);
+
+  assert.equal(gerideler(dort.slice(0, 6)).length, 0, "üç video az veridir");
+  assert.equal(gerideler([...dort.slice(0, 6), ...cift(4, 85, 8000, 0.5)]).length, 0, "ilk günkü sayı oturmamıştır");
+  assert.equal(gerideler([...dort.slice(0, 6), ...cift(4, 85, 8000, 40)]).length, 0, "eski video bugünü anlatmaz");
+  assert.equal(gerideler([...dort.slice(0, 6), ...cift(4, 0, 8000)]).length, 0, "hiç dağıtılmayan video burada sayılmaz");
+  assert.equal(gerideler(dort.map((g) => (g.platform === "tiktok" ? { ...g, izlenme: g.izlenme * 20 } : g))).length, 0, "beş kattan az fark olağandır");
+  assert.equal(gerideler(dort.map((g) => ({ ...g, izlenme: Math.round(g.izlenme / 20) }))).length, 0, "küçük sayıların katı bir şey anlatmaz");
+});
+
+test("Dikkat: hiç izlenmeyen hesap ayrıca geride diye yazılmaz", () => {
+  const hesaplar = [hesap("tiktok"), hesap("instagram")];
+  const gonderiler = [0, 0, 0, 0, 90, 90, 90, 90].flatMap((izlenme, i) => [
+    gonderi("tiktok", `Video ${i} aynı başlık`, once(i < 4 ? 2 : 6, i), { izlenme }),
+    gonderi("instagram", `Video ${i} aynı başlık`, once(i < 4 ? 2 : 6, i), { izlenme: 5000 })]);
+  const turler = dikkatListesi(hesaplar, videolaraAyir(gonderiler), SIMDI).map((m) => m.tur);
+  assert.deepEqual(turler, ["izlenmeyen"]);
+});
+
 test("haftanın en çok izlenenleri platform platform sıralanır", () => {
   const videolar = videolaraAyir([
     ...seri("youtube", [10, 70, 0, null, 30, 20, 60, 50], (i) => ({ yayin_tarihi: once(i < 7 ? i : 8) })),

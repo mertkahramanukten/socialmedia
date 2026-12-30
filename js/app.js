@@ -1,9 +1,9 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=7";
-import { dikkatListesi, haftaninEnCoklari, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=7";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=8";
+import { oneriBul, PLATFORMDA } from "./oneriler.js?v=8";
+import { dikkatListesi, haftaninEnCoklari, kisaAd, videoAdi, videolaraAyir, videoSuz } from "./videolar.js?v=8";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
-const PLATFORMDA = { youtube: "YouTube'da", tiktok: "TikTok'ta", instagram: "Instagram'da" };
 const DURUMLAR = { fikir: "Fikir", cekim: "Çekim", kurgu: "Kurgu", yayinlandi: "Yayınlandı" };
 const SIRALAMALAR = { yayin_tarihi: "Tarih", izlenme: "İzlenme", izlenme_artis: "Bugünkü artış", begeni: "Beğeni", yorum: "Yorum" };
 const BAGLANTI_MESAJLARI = {
@@ -31,10 +31,11 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=7")).ornekVeri()
-  : (await import("./veri.js?v=7")).supabaseVerisi();
+  ? (await import("./ornek.js?v=8")).ornekVeri()
+  : (await import("./veri.js?v=8")).supabaseVerisi();
 
-let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
+const BOS_DURUM = { markalar: [], hesaplar: [], gonderiler: [], plan: [], trendler: [] };
+let durum = BOS_DURUM;
 let videolar = [];
 const suzgec = { platform: "", markaId: "", arama: "", sirala: "yayin_tarihi", yon: "azalan" };
 let gosterilen = SAYFA;
@@ -206,29 +207,51 @@ function toplamSatiri() {
     artis === null ? el("p", { class: "kucuk" }, "Bugünkü artış dünkü sayılarla karşılaştırılır, o yüzden yarın başlar.") : null);
 }
 
-/** Hesapların kendi normaline göre göze çarpanlar, düz cümleyle. */
+/** Gönderiler ekranını yalnızca bu hesabın gönderileriyle açar. */
+function gonderilereGit(h) {
+  Object.assign(suzgec, { platform: h.platform, markaId: h.marka_id ?? "", arama: h.marka_id ? "" : h.kullanici_adi ?? "", sirala: "yayin_tarihi", yon: "azalan" });
+  gosterilen = SAYFA;
+  location.hash = "gonderiler";
+}
+
+/** Hesapta neye bakılacağını adım adım söyler; varsa kanıtını altında gösterir. */
+function kontrolPenceresi(baslik, aciklama, adimlar, hesap, ...kanit) {
+  pencereAc(baslik, el("p", {}, aciklama),
+    el("h3", {}, "Şunları kontrol et"), el("ol", { class: "adimlar" }, adimlar.map((a) => el("li", {}, a))), ...kanit,
+    el("div", { class: "eylemler" },
+      el("button", { type: "button", onclick: () => { pencere.close(); gonderilereGit(hesap); } }, "Gönderilerine bak"),
+      el("button", { type: "button", class: "ana", onclick: () => pencere.close() }, "Kapat")));
+}
+
+/** Göze çarpanlar düz cümleyle, yanında ne yapılacağı. */
 function dikkatEl() {
-  const satir = (gorsel, baslik, aciklama, onclick) => el("li", {}, el("button", { type: "button", class: "madde", onclick },
-    gorsel, el("span", {}, el("strong", {}, baslik), el("span", { class: "kucuk" }, aciklama))));
-  const gonderilereGit = (h) => {
-    Object.assign(suzgec, { platform: h.platform, markaId: h.marka_id ?? "", arama: h.marka_id ? "" : h.kullanici_adi ?? "", sirala: "yayin_tarihi", yon: "azalan" });
-    gosterilen = SAYFA;
-    location.hash = "gonderiler";
-  };
+  const satir = (gorsel, baslik, aciklama, onclick, oneri = null) => el("li", {}, el("button", { type: "button", class: "madde", onclick },
+    gorsel, el("span", {}, el("strong", {}, baslik), el("span", { class: "kucuk" }, aciklama),
+      oneri ? el("span", { class: "oneri" }, el("b", {}, "Öneri: "), oneri.kisa) : null)));
   const hesapLogosu = (h) => (markaBul(h.marka_id) ? markaLogosu(markaBul(h.marka_id)) : logoEl([h], hesapAdi(h)));
   const satirlar = dikkatListesi(durum.hesaplar, videolar).map((m) => {
+    const oneri = oneriBul(m);
     if (m.tur === "baglanti") {
       return satir(hesapLogosu(m.hesap), `${kimin(m.hesap)} ${PLATFORMDA[m.hesap.platform]} güncellenemiyor`, m.hesap.hata_mesaji, () => { location.hash = "hesaplar"; });
     }
     if (m.tur === "izlenmeyen") {
       const kac = m.sayi === m.toplam ? `${m.toplam} videonun hiçbiri` : `${m.toplam} videodan ${m.sayi} tanesi`;
       const sonBos = tarihYaz(m.sonBos, { day: "numeric", month: "long" });
-      return satir(hesapLogosu(m.hesap),
-        `${kimin(m.hesap)} ${PLATFORMDA[m.hesap.platform]} ${m.duzeldi ? "toparladı" : "izlenmiyor"}`,
-        `Son iki haftadaki ${kac} 2 izlenmeyi geçmedi${m.duzeldi
-          ? `; hepsi ${sonBos} ve öncesinden. Sonrakiler izleniyor.`
-          : ". Hesap kısıtlanmış olabilir, uygulamadan hesap durumuna bak."}`,
-        () => gonderilereGit(m.hesap));
+      const baslik = `${kimin(m.hesap)} ${PLATFORMDA[m.hesap.platform]} ${m.duzeldi ? "toparladı" : "izlenmiyor"}`;
+      const aciklama = `Son iki haftadaki ${kac} 2 izlenmeyi geçmedi${m.duzeldi
+        ? `; hepsi ${sonBos} ve öncesinden. Sonrakiler izleniyor.` : ". Hesap kısıtlanmış olabilir."}`;
+      return satir(hesapLogosu(m.hesap), baslik, aciklama,
+        () => (oneri ? kontrolPenceresi(baslik, aciklama, oneri.adimlar, m.hesap) : gonderilereGit(m.hesap)), oneri);
+    }
+    if (m.tur === "geride") {
+      const [burada, orada] = [m.hesap, m.diger].map((h) => PLATFORMDA[h.platform]);
+      const baslik = `${kimin(m.hesap)} ${burada} geride kalıyor`;
+      const aciklama = `Aynı ${m.liste.length} video ${orada} genelde ${m.digeri.toLocaleString("tr-TR")}, ${burada} ${m.normal.toLocaleString("tr-TR")} izlendi. Sorun konuda değil, hesapta ya da videonun oraya uyarlanışında olabilir.`;
+      return satir(hesapLogosu(m.hesap), baslik, aciklama,
+        () => kontrolPenceresi(baslik, aciklama, oneri.adimlar, m.hesap, el("h3", {}, "Karşılaştırılan videolar"),
+          el("ul", { class: "yan-yana-sayilar" }, m.liste.map((o) => el("li", {}, el("span", {}, kisaAd(o.video.baslik) || "Başlıksız video"),
+            [[m.diger, o.digeri], [m.hesap, o.kendi]].map(([h, n]) => el("span", { class: "platform-sayi" }, platformEl(h.platform), sayiEl(n))))))),
+        oneri);
     }
     if (m.tur === "tarz") {
       const ad = m.tarz === "emoji" ? `${m.emoji} işaretli videolar` : m.tarz === "taraf" ? "taraf seçtiren videolar" : "soru soran videolar";
@@ -236,15 +259,13 @@ function dikkatEl() {
       return satir(kapakEl(m.liste[0].video, "kapak"), `${kimin(m.hesap)}: ${ad} ${yer} tutuyor`,
         `Son 30 günde böyle ${m.liste.length} video genelde ${m.normal.toLocaleString("tr-TR")} izlendi, diğerleri ${m.digeri.toLocaleString("tr-TR")}.`,
         () => pencereAc(`${kimin(m.hesap)} ${PLATFORMLAR[m.hesap.platform]}: ${ad}`, siralamaEl(m.liste),
-          el("div", { class: "eylemler" }, el("button", { type: "button", class: "ana", onclick: () => pencere.close() }, "Kapat"))));
+          el("div", { class: "eylemler" }, el("button", { type: "button", class: "ana", onclick: () => pencere.close() }, "Kapat"))), oneri);
     }
-    const eksik = m.eksik.map(({ platform: p, benzer }) => (benzer
-      ? ` ${PLATFORMDA[p]} benzer adlı bir video var, aynısıysa tıkla ve birleştir.` : ` ${PLATFORMDA[p]} yok, oraya da koy.`)).join("");
     const sonuclar = m.sonuclar.map((s) => `${PLATFORMDA[s.hesap.platform]} ${s.izlenme.toLocaleString("tr-TR")} izlendi, ${
       s.normal < 10 ? `bu hesapta normali ${s.normal}` : `normalinin ${s.kat} katı`}.`);
-    return satir(kapakEl(m.video, "kapak"), `“${kisaAd(m.video.baslik) || "Başlıksız video"}” tuttu, devamını çek`,
-      `${kimin(m.sonuclar[0].hesap)}: ${sonuclar.join(" ")}${eksik}`,
-      () => videoPenceresi(m.video));
+    return satir(kapakEl(m.video, "kapak"), `“${kisaAd(m.video.baslik) || "Başlıksız video"}” tuttu`,
+      `${kimin(m.sonuclar[0].hesap)}: ${sonuclar.join(" ")}`,
+      () => videoPenceresi(m.video), oneri);
   });
   return satirlar.length
     ? el("section", { class: "ikili" },
@@ -480,6 +501,63 @@ function gonderilerEkrani() {
     sonuc)];
 }
 
+// ------------------------------------------------------------ trendler
+const BOLGELER = { tr: "Türkiye", dunya: "Dünya" };
+const TREND_LISTELERI = [["kisa", "youtube", "YouTube Shorts"], ["video", "youtube", "YouTube video"], ["tiktok", "tiktok", "TikTok"], ["instagram", "instagram", "Instagram Reels"]];
+const BUZZLYTICS = "https://www.buzzlytics.io/data/most-viewed/";
+const TREND_KAYNAKLARI = {
+  "tr kisa": ["YouTube", "https://www.youtube.com/", "Türkçe videolar, reklama benzeyenler hariç"],
+  "tr video": ["YouTube", "https://www.youtube.com/", "Türkçe videolar, reklama benzeyenler hariç"],
+  "tr tiktok": ["Endless Social Radar", "https://endless.app/radar/tiktok/turkey", "öne çıkanlar akışı, reklama benzeyenler hariç"],
+  "dunya kisa": ["YouTube", "https://www.youtube.com/", "reklama benzeyenler hariç"],
+  "dunya video": ["YouTube", "https://www.youtube.com/", "reklama benzeyenler hariç"],
+  "dunya tiktok": ["Buzzlytics", `${BUZZLYTICS}tiktok`, "takip ettiği hesaplar arasından"],
+  "dunya instagram": ["Buzzlytics", `${BUZZLYTICS}instagram`, "takip ettiği hesaplar arasından"],
+};
+const TREND_BAYAT = 36 * 3_600_000; // günde iki kez yenilenir; bu kadar eskidiyse kaynak yanıt vermiyordur
+let trendBolge = "tr";
+
+/** Kendi hesaplarından bağımsız genel bilgi: platformlarda haftanın en çok izlenenleri. */
+function trendlerEkrani() {
+  const listeler = el("section", { class: "hafta trendler", "aria-label": "Trend listeleri" });
+  const listele = () => listeler.replaceChildren(...TREND_LISTELERI.map((l) => trendEl(...l)));
+  const dugmeler = Object.entries(BOLGELER).map(([kod, ad]) => el("button", {
+    type: "button", "aria-pressed": String(trendBolge === kod), "data-odak": `bolge-${kod}`,
+    onclick: (olay) => {
+      trendBolge = kod;
+      for (const d of dugmeler) d.setAttribute("aria-pressed", String(d === olay.currentTarget));
+      listele();
+    },
+  }, ad));
+  listele();
+  return [el("div", { class: "ikili" },
+    el("div", { class: "yan" }, el("div", {}, el("h2", {}, "Trendler"), el("p", { class: "raf-toplam" }, "Son 7 günde platformlarda en çok izlenenler")),
+      el("fieldset", { class: "secimler yatay-secim iki-secim" }, el("legend", {}, "Nerede"), dugmeler),
+      el("p", { class: "kucuk" }, "Listeler sabah ve akşam kendiliğinden yenilenir.")),
+    listeler)];
+}
+
+function trendEl(liste, platform, ad) {
+  const kayit = durum.trendler.find((t) => t.bolge === trendBolge && t.liste === liste);
+  const kaynak = TREND_KAYNAKLARI[`${trendBolge} ${liste}`];
+  const bayat = kayit && Date.now() - Date.parse(kayit.guncellendi) > TREND_BAYAT;
+  return el("section", {},
+    el("div", { class: "hafta-baslik" }, el("h3", {}, platformEl(platform, ad))),
+    kayit?.satirlar.length ? el("ol", { class: "siralama" }, kayit.satirlar.map(trendSatiri))
+      : el("p", { class: "kucuk bosluk" }, kaynak ? "Bu liste henüz gelmedi." : "Türkiye'nin Reels listesini ücretsiz ve izinli veren bir kaynak yok. Dünya listesine bakabilirsin."),
+    kayit && kaynak ? el("p", { class: "kucuk bosluk" }, "Kaynak: ", disBaglanti(kaynak[1], kaynak[0]), kaynak[2] ? `, ${kaynak[2]}` : null, `, ${gecenSure(kayit.guncellendi)} alındı.`) : null,
+    bayat ? el("p", { class: "sorun" }, "Kaynak yanıt vermiyor, gördüğün liste eski.") : null);
+}
+
+function trendSatiri(satir, i) {
+  const icerigi = [el("span", { class: "sayi sira", "aria-hidden": "true" }, String(i + 1)),
+    satir.kapak_url ? resimEl([satir.kapak_url], () => el("span", { class: "kapak" }), { class: "kapak" }) : null,
+    el("span", { class: "tanim" }, el("strong", {}, videoAdi(satir.baslik) || "Başlıksız video"),
+      el("span", { class: "bilgi kucuk" }, el("span", {}, satir.kanal), satir.yayin_tarihi ? el("span", {}, gecenSure(satir.yayin_tarihi)) : null)),
+    sayiEl(satir.izlenme)];
+  return el("li", {}, disBaglanti(satir.url, icerigi, "dugme madde") ?? el("span", { class: "dugme madde" }, icerigi));
+}
+
 // ------------------------------------------------------------ video planı
 function planEkrani() {
   return [
@@ -671,6 +749,7 @@ function girisEkrani() {
 const EKRANLAR = {
   genel: ["Genel", genelEkrani],
   gonderiler: ["Gönderiler", gonderilerEkrani],
+  trendler: ["Trendler", trendlerEkrani],
   plan: ["Video planı", planEkrani],
   hesaplar: ["Hesaplar", hesaplarEkrani],
 };
@@ -776,7 +855,7 @@ $("yenile").addEventListener("click", (olay) => calistir(olay.currentTarget, "Ye
 }));
 $("cikis").addEventListener("click", (olay) => calistir(olay.currentTarget, null, async () => {
   await veri.cikisYap();
-  durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
+  durum = BOS_DURUM;
   girisEkrani();
 }));
 addEventListener("hashchange", () => {

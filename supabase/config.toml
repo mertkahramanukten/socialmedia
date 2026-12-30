@@ -1,9 +1,12 @@
-# İşlevler kendi yetki denetimini yapar: "yenile" zamanlayıcı sırrı ya da sahip oturumu,
+# İşlevler kendi yetki denetimini yapar: "yenile" ve "trendler" zamanlayıcı sırrı ya da sahip oturumu,
 # "baglan" sahip oturumu ya da tek kullanımlık izin kodu ister.
 [functions.yenile]
 verify_jwt = false
 
 [functions.baglan]
+verify_jwt = false
+
+[functions.trendler]
 verify_jwt = false
 
 # Panele yalnızca sahibi girer: dışarıdan kayıt kapalı.

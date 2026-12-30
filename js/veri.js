@@ -119,7 +119,7 @@ export function supabaseVerisi() {
 
     async hepsiniGetir() {
       const istemci = await istemciAl();
-      const [markalar, hesaplar, gonderiler, plan] = await Promise.all([
+      const [markalar, hesaplar, gonderiler, plan, trendler] = await Promise.all([
         tumSatirlar(istemci, "markalar", "Markalar okunamadı.", (q) =>
           q.order("sira", { ascending: true }).order("id", { ascending: true }),
         ),
@@ -132,8 +132,12 @@ export function supabaseVerisi() {
         tumSatirlar(istemci, "video_plani", "Plan okunamadı.", (q) =>
           q.order("sira", { ascending: true }).order("id", { ascending: true }),
         ),
+        // Genel bilgi listesi okunamazsa panelin geri kalanı yine açılır.
+        tumSatirlar(istemci, "trend_listeleri", "Trendler okunamadı.", (q) =>
+          q.order("bolge", { ascending: true }).order("liste", { ascending: true }),
+        ).catch(() => []),
       ]);
-      return { markalar, hesaplar, gonderiler, plan };
+      return { markalar, hesaplar, gonderiler, plan, trendler };
     },
 
     /** Sunucudaki en yeni güncelleme zamanı: yeni sayı gelip gelmediğini az veriyle anlatır. */

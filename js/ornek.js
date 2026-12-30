@@ -1,4 +1,4 @@
-import { sonGuncelleme } from "./hesapla.js?v=7";
+import { sonGuncelleme } from "./hesapla.js?v=8";
 
 const SIMDI = Date.now();
 const GUN_MS = 24 * 60 * 60 * 1000;
@@ -614,6 +614,13 @@ function veriOlustur() {
     yorum: 7,
   });
 
+  // Aynı videolar YouTube'da izlenip TikTok'ta geride kalıyor: Dikkat bölümündeki öneri görünsün.
+  [["Dolap düzeni nasıl olur", 21000, 140], ["Mutfakta beş dakika", 18000, 95], ["Eski koltuğa yeni yüz", 26000, 210], ["Balkonda küçük bahçe", 15000, 88]]
+    .forEach(([baslik, youtube, tiktok], i) => {
+      ekle(ornekYoutube, { tur: "kisa", baslik, gun: 5 + 2 * i, izlenme: youtube, begeni: Math.round(youtube / 30), yorum: 12 });
+      ekle(ornekTiktok, { baslik, gun: 5 + 2 * i, izlenme: tiktok, begeni: 4, yorum: 0 });
+    });
+
   for (const hesap of hesaplar) {
     const kendiGonderileri = gonderiler.filter((g) => g.hesap_id === hesap.id);
     hesap.gonderi_sayisi = kendiGonderileri.length;
@@ -712,7 +719,21 @@ function veriOlustur() {
     },
   ];
 
-  return { markalar, hesaplar, gonderiler, plan };
+  return { markalar, hesaplar, gonderiler, plan, trendler: ornekTrendler() };
+}
+
+function ornekTrendler() {
+  const basliklar = ["Kapıyı açınca gördüğüne inanamadı", "Bir dakikada üç tarif", "Hangisi daha hızlı?", "Köpeğin ilk kar günü", "Bu numarayı kimse bilmiyor",
+    "Sağlıklı mı, sağlıksız mı?", "Final sahnesi", "Komşunun bahçesindeki sır", "Kaç tane saydın?", "Sonunu bekle"];
+  const liste = (bolge, ad, adet, enCok, sonra = 5) => ({
+    bolge, liste: ad, guncellendi: gecmisTarih(0, sonra),
+    satirlar: basliklar.slice(0, adet).map((baslik, i) => ({
+      baslik: i === 3 && ad === "tiktok" ? "" : baslik, kanal: `@ornekhesap${i + 1}`, url: "https://example.com/", kapak_url: null,
+      izlenme: Math.round(enCok / (1 + i * 0.6)), yayin_tarihi: ad === "instagram" ? null : gecmisTarih(1 + (i % 6)),
+    })),
+  });
+  return [liste("tr", "kisa", 10, 5_600_000), liste("tr", "video", 10, 8_000_000), liste("tr", "tiktok", 6, 3_200_000, 50),
+    liste("dunya", "kisa", 10, 172_000_000), liste("dunya", "video", 10, 64_000_000), liste("dunya", "tiktok", 10, 19_700_000), liste("dunya", "instagram", 10, 83_600_000)];
 }
 
 function toplamSayi(satirlar, alan) {
@@ -747,6 +768,7 @@ export function ornekVeri() {
         hesaplar: durum.hesaplar.map((h) => ({ ...h })),
         gonderiler: durum.gonderiler.map((g) => ({ ...g })),
         plan: durum.plan.map((p) => ({ ...p, platformlar: [...p.platformlar] })),
+        trendler: durum.trendler.map((t) => ({ ...t })),
       };
     },
 
