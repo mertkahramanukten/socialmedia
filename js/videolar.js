@@ -1,5 +1,5 @@
 // Aynı videonun farklı platformlardaki gönderilerini tek videoda toplar; "Dikkat" cümlelerini çıkarır.
-import { suzVeSirala, toplam } from "./hesapla.js?v=6";
+import { suzVeSirala, toplam } from "./hesapla.js?v=7";
 
 const SAAT = 3_600_000;
 const GUN = 24 * SAAT;
@@ -129,13 +129,59 @@ function ortanca(sayilar) {
 }
 
 /**
- * Her hesabı kendi normaliyle karşılaştırır. Üç şeyi söyler: bağlantısı bozulan hesap,
- * videoları izlenmeyen hesap, normalinin en az dört katı izlenen video (hesap başına bir tane).
+ * Tutan videonun, markanın hesabı olduğu halde konmadığı platformlar. Uzun YouTube videosu öbürlerine göre değildir.
+ * benzer: orada adı aynı üç kelimeyle başlayan bir video var; başka başlıkla konmuş aynı video olabilir.
+ */
+function eksikPlatformlar(video, videolar, hesaplar) {
+  const bas = (v) => kelimeler(v.baslik).slice(0, 3).join(" ");
+  if (!video.marka_id || video.gonderiler.some((g) => g.platform === "youtube" && g.tur === "video")) return [];
+  return PLATFORM_SIRASI.filter((p) => !video.gonderiler.some((g) => g.platform === p)
+    && hesaplar.some((h) => h.marka_id === video.marka_id && h.platform === p))
+    .map((platform) => ({ platform, benzer: videolar.some((v) => v !== video && v.marka_id === video.marka_id
+      && bas(v) === bas(video) && v.gonderiler.some((g) => g.platform === platform)) }));
+}
+
+const TARZ_PENCERESI = 30 * GUN;
+const TARZ_EN_AZ_VIDEO = 4;
+const TARZ_EN_AZ_IZLENME = 100;
+const TARAF = /\bvs\b|\bversus\b|who (will|would) win|who wins|\bpick\b|\bchoose\b|\bwhich\b|\bor\b|\bbet on\b|\bduel\b|hangisi|hangi taraf|yoksa|kim kazan/i;
+
+/**
+ * Hesapta öbürlerinden belirgin çok izlenen içerik türü; yoksa null. Türler: taraf seçtiren, soru soran, aynı emojiyle
+ * işaretlenen (seri) videolar. Az veriyle konuşmamak için iki yanda da en az dört video, iki kat ortanca ve
+ * ikili karşılaştırmaların dörtte üçünde üstünlük aranır. Hiç dağıtılmamış videolar içeriği anlatmaz, sayılmaz.
+ */
+function tutanTarz(ogeler, simdi) {
+  const liste = ogeler.filter(({ g }) => g.izlenme > IZLENMEYEN && simdi - zaman(g) > GUN && simdi - zaman(g) <= TARZ_PENCERESI)
+    .map((o) => ({ ...o, ad: videoAdi(o.g.baslik) }));
+  const emojiler = new Set(liste.flatMap((o) => o.ad.match(/\p{Extended_Pictographic}/gu) ?? []));
+  const turler = [
+    { tarz: "taraf", uyar: (ad) => TARAF.test(ad) },
+    { tarz: "soru", uyar: (ad) => ad.includes("?") },
+    ...[...emojiler].map((emoji) => ({ tarz: "emoji", emoji, uyar: (ad) => ad.includes(emoji) })),
+  ];
+  let enIyi = null;
+  for (const { uyar, ...tur } of turler) {
+    const olan = liste.filter((o) => uyar(o.ad));
+    const kalan = liste.filter((o) => !uyar(o.ad));
+    if (olan.length < TARZ_EN_AZ_VIDEO || kalan.length < TARZ_EN_AZ_VIDEO) continue;
+    const [normal, digeri] = [olan, kalan].map((l) => Math.round(ortanca(l.map(({ g }) => g.izlenme))));
+    const ustun = olan.reduce((n, a) => n + kalan.filter((b) => a.g.izlenme > b.g.izlenme).length, 0) / (olan.length * kalan.length);
+    if (normal < TARZ_EN_AZ_IZLENME || normal < 2 * digeri || ustun < 0.75 || (enIyi && enIyi.ustun >= ustun)) continue;
+    olan.sort((a, b) => b.g.izlenme - a.g.izlenme);
+    enIyi = { ...tur, ustun, normal, digeri, kalan: kalan.length, liste: olan.map(({ g, v }) => ({ g, video: v })) };
+  }
+  return enIyi;
+}
+
+/**
+ * Her hesabı kendi normaliyle karşılaştırır. Dört şeyi söyler: bağlantısı bozulan hesap, videoları izlenmeyen hesap,
+ * normalinin en az dört katı izlenen video (hesap başına bir tane), öbürlerinden çok izlenen içerik türü.
  * Aynı video birden çok hesapta tuttuysa tek maddede toplanır.
  */
 export function dikkatListesi(hesaplar, videolar, simdi = Date.now()) {
   const gonderiler = videolar.flatMap((v) => v.gonderiler.map((g) => ({ g, v })));
-  const baglanti = [], izlenmeyen = [], tutan = new Map();
+  const baglanti = [], izlenmeyen = [], tarzlar = [], tutan = new Map();
   for (const hesap of hesaplar) {
     if (hesap.hata_mesaji) baglanti.push({ tur: "baglanti", hesap });
     const hepsi = gonderiler.filter(({ g }) => g.hesap_id === hesap.id && g.izlenme !== null && g.izlenme !== undefined);
@@ -150,17 +196,34 @@ export function dikkatListesi(hesaplar, videolar, simdi = Date.now()) {
       izlenmeyen.push({ tur: "izlenmeyen", hesap, sayi: bos.length, toplam: oturan.length, duzeldi, sonBos: new Date(sonBos).toISOString() });
     }
 
+    const tarz = tutanTarz(hepsi, simdi);
+    if (tarz) tarzlar.push({ tur: "tarz", hesap, ...tarz });
+
     if (hepsi.length < 5 || !yeni.length) continue;
     const enCok = yeni.reduce((a, b) => (b.g.izlenme > a.g.izlenme ? b : a));
     const normal = ortanca(hepsi.filter((o) => o !== enCok).map(({ g }) => g.izlenme));
     const kat = enCok.g.izlenme / Math.max(normal, 1);
     if (enCok.g.izlenme >= TUTTU_EN_AZ && kat >= TUTTU_KAT) {
-      const madde = tutan.get(enCok.v.id) ?? { tur: "tutan", video: enCok.v, sonuclar: [] };
+      const madde = tutan.get(enCok.v.id) ?? { tur: "tutan", video: enCok.v, sonuclar: [], eksik: eksikPlatformlar(enCok.v, videolar, hesaplar) };
       madde.sonuclar.push({ hesap, izlenme: enCok.g.izlenme, normal: Math.round(normal), kat: Math.round(kat) });
       tutan.set(enCok.v.id, madde);
     }
   }
   izlenmeyen.sort((a, b) => a.duzeldi - b.duzeldi);
   for (const madde of tutan.values()) madde.sonuclar.sort((a, b) => b.izlenme - a.izlenme);
-  return [...baglanti, ...izlenmeyen, ...[...tutan.values()].sort((a, b) => b.sonuclar[0].izlenme - a.sonuclar[0].izlenme)];
+  tarzlar.sort((a, b) => b.normal - a.normal);
+  return [...baglanti, ...izlenmeyen,
+    ...[...tutan.values()].sort((a, b) => b.sonuclar[0].izlenme - a.sonuclar[0].izlenme), ...tarzlar];
+}
+
+/** Son 7 günde yayınlananlar, platform platform en çok izlenenden aza. Hesabı olmayan platform listede yer almaz. */
+export function haftaninEnCoklari(hesaplar, videolar, simdi = Date.now(), adet = 5) {
+  return PLATFORM_SIRASI.filter((p) => hesaplar.some((h) => h.platform === p)).map((platform) => {
+    const hafta = videolar.flatMap((video) => video.gonderiler
+      .filter((g) => g.platform === platform && zaman(g) <= simdi && simdi - zaman(g) <= 7 * GUN).map((g) => ({ g, video })));
+    return {
+      platform, sayi: hafta.length, izlenme: toplam(hafta.map(({ g }) => g), "izlenme"),
+      liste: hafta.filter(({ g }) => g.izlenme > 0).sort((a, b) => b.g.izlenme - a.g.izlenme).slice(0, adet),
+    };
+  });
 }

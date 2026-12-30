@@ -170,8 +170,18 @@ main:focus { outline: none; }
 }
 .madde:hover { background: var(--yuzey); }
 .madde .logo { --boy: 52px; }
-.madde > span:last-child { display: grid; gap: 4px; min-width: 0; }
+.madde > .kapak + span, .madde > .logo + span { display: grid; gap: 4px; min-width: 0; }
 .madde strong { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+.hafta { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
+.hafta-baslik { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--cizgi); }
+.hafta-baslik h3 { font-size: 1.05rem; }
+.siralama { display: grid; margin: 4px -10px 0; padding: 0; list-style: none; }
+.siralama .madde { min-height: 72px; padding: 8px 10px; gap: 12px; }
+.siralama .kapak { width: 40px; height: 56px; }
+.siralama .kapak + span { flex: 1; gap: 2px; }
+.siralama strong { font-size: .95rem; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.siralama .sayi { font-size: 1.05rem; font-weight: 700; }
 
 .raflar { display: grid; gap: 40px; }
 .kimlik { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: center; }
@@ -320,6 +330,7 @@ dialog::backdrop { background: rgb(1 10 26 / .7); }
 
 @media (max-width: 1180px) {
   .ikili { grid-template-columns: 280px minmax(0, 1fr); gap: 20px 28px; }
+  .siralama strong { -webkit-line-clamp: 3; }
   .kimlik .logo { --boy: 72px; }
   .plan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   th, td { padding-inline: 10px; }
@@ -342,6 +353,11 @@ dialog::backdrop { background: rgb(1 10 26 / .7); }
   .yan { position: static; }
   .raflar { gap: 44px; }
   .hesap { min-height: 44px; }
+  .hafta {
+    grid-auto-columns: min(84%, 360px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+    margin-inline: calc(var(--kenar) * -1); padding-inline: var(--kenar); scroll-padding-inline: var(--kenar);
+  }
+  .hafta > section { scroll-snap-align: start; }
   .serit { margin-left: calc(var(--kenar) * -1); padding-left: var(--kenar); scrollbar-width: none; }
   .serit > li { scroll-margin-left: var(--kenar); }
   .markalar { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--kenar) * -1); padding-inline: var(--kenar); }

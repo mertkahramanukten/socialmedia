@@ -88,7 +88,8 @@ export function guvenliBaglanti(url)   // https değilse null
 ```js
 export function videolaraAyir(gonderiler)   // → [{ id, marka_id, baslik, yayin_tarihi, gonderiler, izlenme, izlenme_artis, begeni, yorum, paylasim }]
 export function videoSuz(videolar, { platform, markaId, arama, sirala, yon }) // platform seçiliyse toplamlar yalnızca o platformdan
-export function dikkatListesi(hesaplar, videolar, simdi) // tur: "baglanti" | "izlenmeyen" | "tutan"
+export function dikkatListesi(hesaplar, videolar, simdi) // tur: "baglanti" | "izlenmeyen" | "tutan" | "tarz"
+export function haftaninEnCoklari(hesaplar, videolar, simdi, adet) // → [{ platform, sayi, izlenme, liste: [{ g, video }] }]
 export function videoAdi(baslik)            // ilk satır, etiketsiz
 export function kisaAd(ad, sinir)           // cümle ya da kelime sonundan kısaltır
 ```

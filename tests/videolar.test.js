@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dikkatListesi, kisaAd, videoAdi, videolaraAyir, videoSuz } from "../js/videolar.js";
+import { dikkatListesi, haftaninEnCoklari, kisaAd, videoAdi, videolaraAyir, videoSuz } from "../js/videolar.js";
 
 const SIMDI = Date.parse("2026-12-29T20:00:00Z");
 const once = (gun, saat = 0) => new Date(SIMDI - (gun * 24 + saat) * 3_600_000).toISOString();
@@ -120,4 +120,42 @@ test("Dikkat: izlenmeyen hesap, toparlayan hesap ve bağlantı sorunu", () => {
   assert.deepEqual(izle([0, 0, 0], (i) => ({ yayin_tarihi: once(0, i + 1) })), [], "ilk gün izlenmiyor denmez");
   assert.deepEqual(izle([null, null, null]), [], "alınamayan sayı sıfır sayılmaz");
   assert.equal(dikkatListesi([hesap("tiktok", { hata_mesaji: "İzin bitti." })], [], SIMDI)[0].tur, "baglanti");
+});
+
+test("Dikkat: tutan videonun konmadığı platform söylenir, uzun YouTube videosu için söylenmez", () => {
+  const hesaplar = [hesap("instagram"), hesap("youtube"), { ...hesap("tiktok"), marka_id: "m2" }];
+  const tutanlar = (liste) => dikkatListesi(hesaplar, videolaraAyir(liste), SIMDI).filter((m) => m.tur === "tutan");
+  const tek = (platform, ek) => [...seri(platform, [100, 120, 80, 100, 90]), gonderi(platform, "Tek platformda tutan video", once(3), { izlenme: 5000, ...ek })];
+  assert.deepEqual(tutanlar(tek("instagram"))[0].eksik, [{ platform: "youtube", benzer: false }], "başka markanın TikTok hesabı sayılmaz");
+  const benzeri = gonderi("youtube", "Tek platformda tutan başka başlık", once(1));
+  assert.deepEqual(tutanlar([...tek("instagram"), benzeri])[0].eksik, [{ platform: "youtube", benzer: true }]);
+  assert.deepEqual(tutanlar(tek("youtube", { tur: "video" }))[0].eksik, []);
+});
+
+test("Dikkat: öbürlerinden çok izlenen içerik türü", () => {
+  const tarz = (basliklar, ek) => dikkatListesi([hesap("youtube")], videolaraAyir(basliklar.map(([baslik, izlenme], i) =>
+    gonderi("youtube", baslik, once(i + 2), { izlenme, ...ek?.(i) }))), SIMDI).find((m) => m.tur === "tarz");
+  const duz = [["Eski ev", 40], ["Kapalı kapı", 60], ["Uzun gece", 50], ["Boş oda", 45]];
+  const seriler = [["Kort günü 🎾", 300], ["Babamın topu 🎾", 500], ["Son maç 🎾", 400], ["Eski raket 🎾", 350]];
+  const bulunan = tarz([...duz, ...seriler]);
+  assert.deepEqual([bulunan.tarz, bulunan.emoji, bulunan.liste.length, bulunan.normal, bulunan.kalan, bulunan.digeri], ["emoji", "🎾", 4, 375, 4, 48]);
+  assert.equal(bulunan.liste[0].g.izlenme, 500, "en çok izlenen önde");
+  assert.equal(tarz([...duz, ["Red vs blue", 900], ["Who will win", 800], ["Sword or axe", 700], ["Pick a color", 950]]).tarz, "taraf");
+  assert.equal(tarz([...duz, ...seriler.slice(1)]), undefined, "üç videodan sonuç çıkarılmaz");
+  assert.equal(tarz([...duz, ["Bir 🎾", 9000], ["İki 🎾", 30], ["Üç 🎾", 35], ["Dört 🎾", 20]]), undefined, "tek patlayan video türü tutmuş göstermez");
+  assert.equal(tarz([...duz.map(([b]) => [b, 0]), ...seriler]), undefined, "hiç dağıtılmamış videolarla karşılaştırılmaz");
+  assert.equal(tarz([...duz, ...seriler], (i) => ({ yayin_tarihi: once(i + 31) })), undefined, "bir aydan eskisine bakılmaz");
+});
+
+test("haftanın en çok izlenenleri platform platform sıralanır", () => {
+  const videolar = videolaraAyir([
+    ...seri("youtube", [10, 70, 0, null, 30, 20, 60, 50], (i) => ({ yayin_tarihi: once(i < 7 ? i : 8) })),
+    gonderi("instagram", "Bu haftanın tek reel'i", once(1), { izlenme: 5 }),
+  ]);
+  const [yt, tt, ig, ...kalan] = haftaninEnCoklari([hesap("youtube"), hesap("instagram"), hesap("tiktok")], videolar, SIMDI, 3);
+  assert.equal(kalan.length, 0);
+  assert.deepEqual([yt.platform, yt.sayi, yt.izlenme, yt.liste.map(({ g }) => g.izlenme)], ["youtube", 7, 190, [70, 60, 30]]);
+  assert.deepEqual([tt.platform, tt.sayi, tt.liste], ["tiktok", 0, []]);
+  assert.equal(ig.liste[0].video.baslik, "Bu haftanın tek reel'i");
+  assert.deepEqual(haftaninEnCoklari([hesap("youtube")], videolar, SIMDI).map((p) => p.platform), ["youtube"], "hesabı olmayan platform yazılmaz");
 });

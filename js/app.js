@@ -1,6 +1,6 @@
 import { SUPABASE_ADRESI } from "./ayar.js";
-import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=6";
-import { dikkatListesi, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=6";
+import { artisYazi, gecenSure, guvenliBaglanti, kisaSayi, logoAdaylari, sonGuncelleme, toplam } from "./hesapla.js?v=7";
+import { dikkatListesi, haftaninEnCoklari, kisaAd, videolaraAyir, videoSuz } from "./videolar.js?v=7";
 
 const PLATFORMLAR = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
 const PLATFORMDA = { youtube: "YouTube'da", tiktok: "TikTok'ta", instagram: "Instagram'da" };
@@ -31,8 +31,8 @@ const pencere = $("pencere");
 const soru = new URLSearchParams(location.search);
 const ornek = soru.has("demo") || !SUPABASE_ADRESI;
 const veri = ornek
-  ? (await import("./ornek.js?v=6")).ornekVeri()
-  : (await import("./veri.js?v=6")).supabaseVerisi();
+  ? (await import("./ornek.js?v=7")).ornekVeri()
+  : (await import("./veri.js?v=7")).supabaseVerisi();
 
 let durum = { markalar: [], hesaplar: [], gonderiler: [], plan: [] };
 let videolar = [];
@@ -175,6 +175,7 @@ function genelEkrani() {
   return [
     toplamSatiri(),
     dikkatEl(),
+    haftaEl(),
     el("div", { class: "raflar" },
       yukselen.length
         ? el("section", { class: "ikili" },
@@ -229,16 +230,50 @@ function dikkatEl() {
           : ". Hesap kısıtlanmış olabilir, uygulamadan hesap durumuna bak."}`,
         () => gonderilereGit(m.hesap));
     }
+    if (m.tur === "tarz") {
+      const ad = m.tarz === "emoji" ? `${m.emoji} işaretli videolar` : m.tarz === "taraf" ? "taraf seçtiren videolar" : "soru soran videolar";
+      const yer = PLATFORMDA[m.hesap.platform];
+      return satir(kapakEl(m.liste[0].video, "kapak"), `${kimin(m.hesap)}: ${ad} ${yer} tutuyor`,
+        `Son 30 günde böyle ${m.liste.length} video genelde ${m.normal.toLocaleString("tr-TR")} izlendi, diğerleri ${m.digeri.toLocaleString("tr-TR")}.`,
+        () => pencereAc(`${kimin(m.hesap)} ${PLATFORMLAR[m.hesap.platform]}: ${ad}`, siralamaEl(m.liste),
+          el("div", { class: "eylemler" }, el("button", { type: "button", class: "ana", onclick: () => pencere.close() }, "Kapat"))));
+    }
+    const eksik = m.eksik.map(({ platform: p, benzer }) => (benzer
+      ? ` ${PLATFORMDA[p]} benzer adlı bir video var, aynısıysa tıkla ve birleştir.` : ` ${PLATFORMDA[p]} yok, oraya da koy.`)).join("");
     const sonuclar = m.sonuclar.map((s) => `${PLATFORMDA[s.hesap.platform]} ${s.izlenme.toLocaleString("tr-TR")} izlendi, ${
       s.normal < 10 ? `bu hesapta normali ${s.normal}` : `normalinin ${s.kat} katı`}.`);
     return satir(kapakEl(m.video, "kapak"), `“${kisaAd(m.video.baslik) || "Başlıksız video"}” tuttu, devamını çek`,
-      `${kimin(m.sonuclar[0].hesap)}: ${sonuclar.join(" ")}`, () => videoPenceresi(m.video));
+      `${kimin(m.sonuclar[0].hesap)}: ${sonuclar.join(" ")}${eksik}`,
+      () => videoPenceresi(m.video));
   });
   return satirlar.length
     ? el("section", { class: "ikili" },
       el("div", {}, el("h2", {}, "Dikkat"), el("p", { class: "raf-toplam" }, "Son iki haftada göze çarpanlar")),
       el("ul", { class: "maddeler" }, satirlar))
     : null;
+}
+
+/** Son 7 günün en çok izlenenleri, platform platform yan yana. */
+function haftaEl() {
+  const platformlar = haftaninEnCoklari(durum.hesaplar, videolar);
+  if (!platformlar.some((p) => p.liste.length)) return null;
+  return el("section", { class: "ikili" },
+    el("div", {}, el("h2", {}, "Haftanın en çok izlenenleri"), el("p", { class: "raf-toplam" }, "Son 7 günde yayınlanan videolar")),
+    el("div", { class: "hafta" }, platformlar.map((p) => el("section", {},
+      el("div", { class: "hafta-baslik" }, el("h3", {}, platformEl(p.platform, PLATFORMLAR[p.platform])),
+        p.sayi ? el("span", { class: "kucuk" }, `${p.sayi} video, `, sayiEl(p.izlenme), " izlenme") : null),
+      p.liste.length ? siralamaEl(p.liste)
+        : el("p", { class: "kucuk" }, p.sayi ? "Bu hafta izlenen video yok." : "Bu hafta video yok.")))));
+}
+
+/** Tek platformdaki gönderiler, izlenme sırasıyla. Tıklayınca videonun bütün platformları açılır. */
+function siralamaEl(liste) {
+  return el("ol", { class: "siralama" }, liste.map(({ g, video }) => el("li", {},
+    el("button", { type: "button", class: "madde", onclick: () => { pencere.close(); videoPenceresi(videolar.find((v) => v.id === video.id) ?? video); } },
+      kapakEl(video, "kapak"),
+      el("span", {}, el("strong", {}, video.baslik || "Başlıksız video"),
+        el("span", { class: "kucuk" }, markaBul(g.marka_id)?.ad ?? g.kullanici_adi ?? "Adsız hesap")),
+      sayiEl(g.izlenme)))));
 }
 
 /** Yenilemeden sonra toplam değiştiyse eski sayıdan yenisine sayar: neyin değiştiği görünür. */
